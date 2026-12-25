@@ -269,11 +269,6 @@ h2{margin:3px 0 0;color:#1b5144;font:600 29px/1.25 var(--serif);letter-spacing:.
 #post[data-card-state="flying"] .fold-stage{animation:fold-fly .64s cubic-bezier(.15,.75,.22,1) both}
 @keyframes fold-fly{0%{opacity:.22;transform:translate3d(var(--flight-x),var(--flight-y),0) rotate(-8deg) scale(.12)}65%{opacity:1;transform:translate3d(0,-9px,0) rotate(1.8deg) scale(1.025)}100%{opacity:1;transform:translate3d(0,0,0) rotate(0) scale(1)}}
 #post[data-card-state="flying"] #unseal{pointer-events:none;opacity:0}
-#post[data-card-state="opening-top"] .fold-top,#post[data-card-state="opening-bottom"] .fold-top,#post[data-card-state="open-pose"] .fold-top,#post[data-card-state="closing-bottom"] .fold-top{transform:rotateX(0deg)}
-#post[data-card-state="opening-bottom"] .fold-bottom,#post[data-card-state="open-pose"] .fold-bottom{transform:rotateX(0deg)}
-#post[data-card-state="taking-off"] .fold-stage{animation:fold-leave .48s cubic-bezier(.48,.05,.62,.86) both}
-@keyframes fold-leave{0%{opacity:1;transform:translate3d(0,0,0) rotate(0) scale(1)}100%{opacity:0;transform:translate3d(var(--flight-x),var(--flight-y),0) rotate(-7deg) scale(.12)}}
-#post[data-card-state="opening-top"] .fold-middle,#post[data-card-state="opening-bottom"] .fold-middle,#post[data-card-state="open-pose"] .fold-middle,#post[data-card-state="closing-bottom"] .fold-middle{box-shadow:none}
 #post.fold-reset .fold-stage,#post.fold-reset .fold-flap{transition:none!important;animation:none!important}
 @media (max-height:550px){.cover-back{padding-top:6px}.cover-pretitle{font-size:11px}.cover-back strong{font-size:15px;margin-top:2px}.cover-rule{display:none}.letter-cord{top:52%}#unseal{padding-bottom:5px}#unseal span{padding:4px 9px;font-size:10px}}
 @media (max-aspect-ratio:9/10){.cover-back{padding-top:12px}.cover-pretitle{font-size:14px}.cover-back strong{font-size:20px}.letter-cord{top:58%}#unseal span{font-size:12px}}
@@ -284,3 +279,28 @@ h2{margin:3px 0 0;color:#1b5144;font:600 29px/1.25 var(--serif);letter-spacing:.
 #letterEditor .close{z-index:4}
 
 @media(orientation:landscape) and (max-height:550px){.letter-cord{top:56%;transform:translateZ(8px) translateY(-50%) scaleY(.65)}}
+
+/* The flowing thread follows the pointer. The visible endpoint is indicated
+   by a small unobtrusive ring, without requiring precise touch targeting. */
+#unseal{touch-action:none;cursor:grab}
+#post[data-card-state="pulling"] #unseal{cursor:grabbing}
+#post[data-card-state="pulling"] #unseal span{opacity:0}
+#unseal span{transition:opacity .16s}
+.letter-cord .cord-grip{fill:#fff0d8;fill-opacity:.8;stroke:#a85155;stroke-width:1.6}
+.letter-cord .cord-grip-arrow{display:none}
+/* One continuous animation clock owns the hinge angles and stage transform.
+   Remove internal crease/drop shadows rather than abruptly switching them. */
+.fold-flap{transition:none!important}
+.fold-top{transform:translateZ(var(--top-depth,2px)) rotateX(var(--top-angle,-180deg))}
+.fold-bottom{transform:translateZ(var(--bottom-depth,1px)) rotateX(var(--bottom-angle,180deg))}
+.fold-surface,.fold-middle,.fold-flap .fold-front,.fold-flap .fold-back{box-shadow:none!important}
+#post.reading[data-card-state="open"] #letterEditor{animation:real-paper-shadow .19s ease-out both}
+@keyframes real-paper-shadow{from{box-shadow:0 25px 100px #030e2c00}to{box-shadow:0 25px 100px #030e2c80}}
+@media(prefers-reduced-motion:reduce){#post.reading[data-card-state="open"] #letterEditor{animation:none!important}}
+
+/* Front slices borrow the actual letter shape, including clipped outer
+   corners. An opaque rectangular underlay would fill those corner gaps
+   and visibly jump to the rounded real paper at the end of the fold. */
+.fold-middle,.fold-flap .fold-front{background:transparent}
+.fold-top .fold-back{border-radius:0 0 var(--sheet-top-radius,14px) var(--sheet-top-radius,14px)}
+.fold-bottom .fold-back{border-radius:var(--sheet-bottom-radius,14px) var(--sheet-bottom-radius,14px) 0 0}

@@ -53,44 +53,57 @@ deliver();
 window.addEventListener('hashchange', deliver);
 
 const editor=$('#letterEditor'),viewport=$('#readViewport'),foldFlight=$('#foldFlight'),stage=$('#foldStage'),unseal=$('#unseal'),foldClose=$('#foldClose');
-const cord=$('#letterCord'),cordLeft=$('#cordLeft'),cordRight=$('#cordRight'),shadowLeft=$('#cordShadowL'),shadowRight=$('#cordShadowR'),cordKnot=$('#cordKnot');
-let foldRun=0,foldTimers=[],cordFrame=0;
-const easing=n=>{n=Math.max(0,Math.min(1,n));return n*n*(3-2*n);};
-// Two continuous fine cords: the free ends draw out the bow loops, making
-// the strands progressively straighter before they slip off the folded paper.
-function drawCord(progress){
-  const k=easing(progress/.64),slide=easing((progress-.62)/.38);
-  for(const [sign,path,shadow] of [[-1,cordLeft,shadowLeft],[1,cordRight,shadowRight]]){
-    const knot=200+sign*(8*k+220*slide),rw=42*(1-k),rh=26*(1-k);
-    const outer=200+sign*(204+220*slide),end=knot+sign*(30+68*k+33*slide);
-    const f=(n)=>n.toFixed(2);
-    const x=n=>f(knot+sign*n);
-    const d='M'+f(outer)+' 52 Q'+x(80*(1-k))+' '+f(52+3*(1-k))+' '+f(knot)+' 52 C'+x(rw*.42)+' '+f(52-rh)+' '+x(rw)+' '+f(52-rh*1.15)+' '+x(rw)+' '+f(52-rh*.36)+' C'+x(rw)+' '+f(52+rh*.48)+' '+x(rw*.52)+' '+f(52+rh*.41)+' '+f(knot)+' 52 C'+x(10+28*k)+' '+f(52+10*(1-k))+' '+x(18+50*k)+' '+f(52+26*(1-k))+' '+f(end)+' '+f(52+32*(1-k));
-    path.setAttribute('d',d);shadow.setAttribute('d',d);
-  }
-  cordKnot.style.opacity=String(1-easing(progress/.55));
-  cord.style.opacity=String(1-easing((progress-.83)/.17));
+const cord=$('#letterCord'),unsealHint=unseal.querySelector('span');
+let foldRun=0,foldTimers=[],foldFrame=0,dragSession=null,suppressClickUntil=0,committedPointer=null;
+let currentTop=-180,currentBottom=180;
+const ease=n=>{n=Math.max(0,Math.min(1,n));return n*n*(3-2*n);};
+const clamp01=x=>Math.max(0,Math.min(1,x));
+const lerp=(a,b,t)=>a+(b-a)*t;
+const rope=createCordPhysics(cord,()=>{
+  if(!paper.open||!paper.classList.contains('reading'))return;
+  dragSession=null;unseal.hidden=true;unseal.disabled=true;suppressClickUntil=performance.now()+300;
+  paper.dataset.cardState='untying';
+  // The released cord is already flying along its continuous sweep.
+  // Begin the overlapping paper folds as it leaves the face of the paper.
+  queueFold(150,startOpening);
+},()=>{});
+function renderPose(top,bottom){
+  currentTop=top;currentBottom=bottom;
+  stage.style.setProperty('--top-angle',top+'deg');stage.style.setProperty('--bottom-angle',bottom+'deg');
+  stage.style.setProperty('--top-depth',(Math.abs(top)/180*2)+'px');stage.style.setProperty('--bottom-depth',(Math.abs(bottom)/180)+'px');
+}
+function clearDrag(){
+  if(!dragSession)return;
+  const id=dragSession.id;dragSession=null;
+  try{if(unseal.hasPointerCapture(id))unseal.releasePointerCapture(id);}catch(_){}
 }
 function cancelFold(){
-  foldRun++;for(const timer of foldTimers)clearTimeout(timer);foldTimers=[];cancelAnimationFrame(cordFrame);cordFrame=0;
+  foldRun++;for(const timer of foldTimers)clearTimeout(timer);foldTimers=[];
+  if(foldFrame)cancelAnimationFrame(foldFrame);foldFrame=0;clearDrag();rope.cancel();
 }
 function queueFold(delay,fn){
   const token=foldRun;foldTimers.push(setTimeout(()=>{if(token===foldRun&&paper.open&&paper.classList.contains('reading'))fn();},delay));
 }
-function animateCord(){
+function timeline(duration,render,finish){
+  if(foldFrame)cancelAnimationFrame(foldFrame);
   const token=foldRun,start=performance.now();
-  const run=t=>{if(token!==foldRun)return;const p=Math.min(1,(t-start)/540);drawCord(p);if(p<1)cordFrame=requestAnimationFrame(run);else cordFrame=0;};
-  cordFrame=requestAnimationFrame(run);
+  const tick=t=>{
+    if(token!==foldRun||!paper.open)return;
+    const p=clamp01((t-start)/duration);render(p);
+    if(p<1)foldFrame=requestAnimationFrame(tick);else{foldFrame=0;finish?.();}
+  };
+  foldFrame=requestAnimationFrame(tick);
 }
 function clearSlices(){for(const slot of foldFlight.querySelectorAll('.fold-print'))slot.replaceChildren();}
 function resetFold(){
   cancelFold();paper.classList.add('fold-reset');paper.dataset.cardState='closed';
   foldFlight.hidden=true;foldClose.hidden=true;foldFlight.setAttribute('aria-hidden','true');clearSlices();
-  editor.inert=false;editor.removeAttribute('aria-hidden');unseal.hidden=false;unseal.disabled=false;drawCord(0);
+  editor.inert=false;editor.removeAttribute('aria-hidden');unseal.hidden=false;unseal.disabled=false;
+  unsealHint.textContent='轻点或向右拉开细绳';suppressClickUntil=0;committedPointer=null;stage.style.removeProperty('transform');stage.style.removeProperty('opacity');
+  renderPose(-180,180);rope.reset();
 }
-// The hidden animation pieces are cropped copies of the same continuous
-// letter, including the original stationery and postmark. They are inert,
-// their IDs are unique, and the real original sheet alone is exposed on open.
+// Inert cropped copies of the same continuous original letter; all copies
+// are removed at the fully open state, leaving only the original readable DOM.
 function makeSlice(slot,n,width,offset){
   const copy=editor.cloneNode(true),map=new Map();
   copy.querySelector('#letterFrom')?.classList.add('fold-signature');
@@ -100,10 +113,15 @@ function makeSlice(slot,n,width,offset){
   slot.replaceChildren(copy);
 }
 function prepareFold(){
-  const r=editor.getBoundingClientRect(),v=viewport.getBoundingClientRect(),clipTop=Math.max(r.top,v.top+18),clipBottom=Math.min(r.bottom,v.bottom-18);
+  const r=editor.getBoundingClientRect(),v=viewport.getBoundingClientRect(),clipTop=Math.max(r.top,v.top),clipBottom=Math.min(r.bottom,v.bottom);
   const h=Math.max(90,clipBottom-clipTop),third=h/3,offset=Math.max(0,clipTop-r.top);
   const source=$('#open').getBoundingClientRect(),dialogRect=paper.getBoundingClientRect();
   const x=r.left-dialogRect.left,mid=clipTop-dialogRect.top+third;
+  // Match only the real outer corners; internal fold cuts remain square.
+  // Scroll-clipped slices need no artificial rounded cutout.
+  const corners=getComputedStyle(editor);
+  stage.style.setProperty('--sheet-top-radius',clipTop-r.top<.5?corners.borderTopLeftRadius:'0px');
+  stage.style.setProperty('--sheet-bottom-radius',r.bottom-clipBottom<.5?corners.borderBottomLeftRadius:'0px');
   stage.style.setProperty('--sheet-x',x+'px');stage.style.setProperty('--sheet-mid',mid+'px');stage.style.setProperty('--sheet-w',r.width+'px');stage.style.setProperty('--slice-h',third+'px');
   stage.style.setProperty('--flight-x',(source.left+source.width/2-r.left-r.width/2)+'px');
   stage.style.setProperty('--flight-y',(source.top+source.height/2-clipTop-h/2)+'px');
@@ -118,62 +136,104 @@ function showFold(){
   editor.inert=true;editor.setAttribute('aria-hidden','true');
 }
 function settleFold(){
-  paper.dataset.cardState='closed';unseal.disabled=false;unseal.hidden=false;unseal.focus({preventScroll:true});
+  paper.dataset.cardState='closed';unseal.disabled=false;unseal.hidden=false;rope.layout();unseal.focus({preventScroll:true});
 }
 function revealLetter(){
   if(!paper.open||!paper.classList.contains('reading'))return;
-  cancelFold();paper.dataset.cardState='open';foldFlight.hidden=true;foldClose.hidden=true;foldFlight.setAttribute('aria-hidden','true');clearSlices();
+  cancelFold();renderPose(0,0);paper.dataset.cardState='open';foldFlight.hidden=true;foldClose.hidden=true;foldFlight.setAttribute('aria-hidden','true');clearSlices();
   editor.inert=false;editor.removeAttribute('aria-hidden');unseal.hidden=true;
   $('#paperTitle').setAttribute('tabindex','-1');$('#paperTitle').focus({preventScroll:true});
 }
+function startOpening(){
+  if(!paper.open||!paper.classList.contains('reading'))return;
+  // Both hinges run on one clock and overlap rather than waiting for one
+  // CSS transition to finish before starting the other.
+  paper.dataset.cardState='opening-top';
+  timeline(930,p=>{
+    const a=ease(p/.72),b=ease((p-.26)/.74);
+    if(p>=.26&&paper.dataset.cardState!=='opening-bottom')paper.dataset.cardState='opening-bottom';
+    renderPose(lerp(-180,0,a),lerp(180,0,b));
+  },revealLetter);
+}
 function unsealCard(){
   if(!paper.open||!paper.classList.contains('reading')||paper.dataset.cardState!=='closed')return;
-  unseal.hidden=true;unseal.disabled=true;
   if(reduced.matches){revealLetter();return;}
-  paper.dataset.cardState='untying';animateCord();
-  queueFold(560,()=>{paper.dataset.cardState='opening-top';});
-  queueFold(1110,()=>{paper.dataset.cardState='opening-bottom';});
-  queueFold(1730,revealLetter);
+  unseal.hidden=true;unseal.disabled=true;paper.dataset.cardState='untying';rope.auto();
+}
+function readStageTransform(){
+  const css=getComputedStyle(stage),matrix=new DOMMatrixReadOnly(css.transform==='none'?'matrix(1,0,0,1,0,0)':css.transform);
+  return{x:matrix.m41,y:matrix.m42,scale:Math.hypot(matrix.m11,matrix.m12),rotation:Math.atan2(matrix.m12,matrix.m11)*180/Math.PI,opacity:Number(css.opacity)};
 }
 function closeImmediate(){resetFold();if(paper.open)paper.close();}
 function closePost(){
   if(!paper.open)return;
   const state=paper.dataset.cardState;
   if(!paper.classList.contains('reading')||reduced.matches){closeImmediate();return;}
-  if(['closing-bottom','closing-top','taking-off'].includes(state))return;
+  if(['closing-bottom','closing-top'].includes(state))return;
+  const fromTop=state==='open'?0:currentTop,fromBottom=state==='open'?0:currentBottom;
+  let from=state==='open'?{x:0,y:0,scale:1,rotation:0,opacity:1}:readStageTransform();
   cancelFold();unseal.hidden=true;foldClose.hidden=true;
-  if(state==='open'){
-    // Capture exactly the part of the full sheet the user is looking at.
-    prepareFold();paper.classList.add('fold-reset');paper.dataset.cardState='open-pose';showFold();foldClose.hidden=true;drawCord(1);
-    void stage.offsetWidth;paper.classList.remove('fold-reset');
-    queueFold(30,()=>{paper.dataset.cardState='closing-bottom';});
-    queueFold(610,()=>{paper.dataset.cardState='closing-top';});
-    queueFold(1220,()=>{paper.dataset.cardState='taking-off';});
-    queueFold(1730,closeImmediate);
-  }else{
-    // Aborting an in-flight opening must not leave a delayed callback alive.
-    // Settle into a fully folded pose, then fly out using the original anchor.
-    paper.classList.add('fold-reset');paper.dataset.cardState='closed';showFold();foldClose.hidden=true;drawCord(state==='flying'||state==='closed'?0:1);
-    void stage.offsetWidth;paper.classList.remove('fold-reset');paper.dataset.cardState='taking-off';
-    queueFold(510,closeImmediate);
-  }
+  if(state==='open'){prepareFold();showFold();}
+  // A partial knot stays visible if the user simply dismisses the cover.
+  if(!['closed','flying','pulling'].includes(state))rope.hide();
+  showFold();foldClose.hidden=true;renderPose(fromTop,fromBottom);
+  stage.style.transform='translate3d('+from.x+'px,'+from.y+'px,0) rotate('+from.rotation+'deg) scale('+from.scale+')';stage.style.opacity=String(from.opacity);
+  paper.dataset.cardState='closing-bottom';
+  const targetX=parseFloat(stage.style.getPropertyValue('--flight-x'))||0,targetY=parseFloat(stage.style.getPropertyValue('--flight-y'))||0;
+  // Start the retreat immediately, while both hinges are still moving. A
+  // small acceleration makes a continuous one-piece paper fold and fly away.
+  timeline(state==='closed'||state==='flying'||state==='pulling'?650:990,p=>{
+    const lower=ease(p/.78),upper=ease((p-.18)/.82),flight=ease(p);
+    if(p>=.18&&paper.dataset.cardState!=='closing-top')paper.dataset.cardState='closing-top';
+    renderPose(lerp(fromTop,-180,upper),lerp(fromBottom,180,lower));
+    const x=lerp(from.x,targetX,flight),y=lerp(from.y,targetY,flight);
+    const sc=lerp(from.scale,.10,flight),angle=lerp(from.rotation,-7,flight);
+    stage.style.transform='translate3d('+x+'px,'+y+'px,0) rotate('+angle+'deg) scale('+sc+')';
+    stage.style.opacity=String(from.opacity*(1-ease((p-.75)/.25)));
+  },closeImmediate);
 }
-unseal.addEventListener('click',unsealCard);
+unseal.addEventListener('pointerdown',e=>{
+  if(reduced.matches||!e.isPrimary||e.button!==0||!paper.open||paper.dataset.cardState!=='closed')return;
+  const r=cord.getBoundingClientRect();if(!r.width||!r.height)return;
+  suppressClickUntil=0;
+  dragSession={id:e.pointerId,x:e.clientX,y:e.clientY,sx:400/r.width,sy:106/r.height,moved:false};
+  try{unseal.setPointerCapture(e.pointerId);}catch(_){}
+});
+unseal.addEventListener('pointermove',e=>{
+  const d=dragSession;if(!d||d.id!==e.pointerId)return;
+  const dx=(e.clientX-d.x)*d.sx,dy=(e.clientY-d.y)*d.sy;
+  if(!d.moved&&Math.hypot(dx,dy)<5)return;
+  if(!d.moved){d.moved=true;rope.beginDrag();paper.dataset.cardState='pulling';}
+  e.preventDefault();
+  if(rope.drag(dx,dy)){
+    // A short, intentional tug commits the gesture to the rest of the
+    // same untying animation. Release capture even if the finger is down.
+    committedPointer=e.pointerId;clearDrag();paper.dataset.cardState='untying';unseal.hidden=true;unseal.disabled=true;
+    suppressClickUntil=performance.now()+300;
+  }
+});
+function finishDrag(e){
+  const d=dragSession;if(!d||d.id!==e.pointerId)return;
+  dragSession=null;
+  if(d.moved){suppressClickUntil=performance.now()+300;rope.hold();if(paper.dataset.cardState==='pulling'){settleFold();unsealHint.textContent='轻点或向右拉开细绳';}}
+}
+unseal.addEventListener('pointerup',finishDrag);unseal.addEventListener('pointercancel',finishDrag);unseal.addEventListener('lostpointercapture',finishDrag);
+unseal.addEventListener('click',e=>{if(e.detail&&performance.now()<suppressClickUntil){e.preventDefault();return;}unsealCard();});
 foldClose.addEventListener('click',closePost);
 reduced.addEventListener('change',()=>{
   if(!paper.open||!paper.classList.contains('reading')||!reduced.matches)return;
   const s=paper.dataset.cardState;
-  if(['closing-bottom','closing-top','taking-off'].includes(s))closeImmediate();
-  else if(['untying','opening-top','opening-bottom'].includes(s))revealLetter();
+  if(['closing-bottom','closing-top'].includes(s))closeImmediate();
+  else if(['pulling','untying','opening-top','opening-bottom'].includes(s))revealLetter();
   else if(s==='flying'){cancelFold();settleFold();}
 });
 window.addEventListener('resize',()=>{
   if(!paper.open||!paper.classList.contains('reading'))return;
   const s=paper.dataset.cardState;
   if(s==='open')return;
-  if(['closing-bottom','closing-top','taking-off'].includes(s)){closeImmediate();return;}
+  if(['closing-bottom','closing-top'].includes(s)){closeImmediate();return;}
   if(['untying','opening-top','opening-bottom'].includes(s)){revealLetter();return;}
-  if(s==='flying')cancelFold();prepareFold();settleFold();
+  if(s==='flying'||s==='pulling')cancelFold();prepareFold();settleFold();
 });
 function show(mode){
   resetFold();$('#surprise').hidden=true;$('.toast').hidden=true;
@@ -197,7 +257,18 @@ $('#open').addEventListener('click',()=>show('read'));
 for(const id of ['write','reply','edit'])$('#'+id).addEventListener('click',()=>show('compose'));
 $('#letterEditor .close').addEventListener('click',closePost);
 $('#back').addEventListener('click',()=>{closePost();lightTree();});
-paper.addEventListener('click',e=>{if(e.target===paper||e.target===viewport)closePost();});
+function endCommittedPointer(e){
+  if(e.pointerId!==committedPointer)return;
+  committedPointer=null;suppressClickUntil=performance.now()+350;
+}
+window.addEventListener('pointerup',endCommittedPointer,true);
+window.addEventListener('pointercancel',endCommittedPointer,true);
+paper.addEventListener('click',e=>{
+  // Hiding the untie hit area can retarget the release's synthetic click
+  // to the backdrop. Never interpret that same committed tug as a close.
+  if(e.detail&&performance.now()<suppressClickUntil)return;
+  if(e.target===paper||e.target===viewport)closePost();
+});
 paper.addEventListener('cancel',e=>{e.preventDefault();closePost();});
 paper.addEventListener('close',()=>{
   if(paper.open)return;resetFold();schedule();$('#address').value='';$('#manual').hidden=true;

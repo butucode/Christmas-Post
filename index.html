@@ -11,12 +11,13 @@
   <meta property="og:type" content="website">
   <title>圣诞邮局 · 有一封信寄给你</title>
   <link rel="icon" type="image/svg+xml" href="assets/post.svg">
-  <link rel="stylesheet" href="style.css?v=20261225-fold1">
+  <link rel="stylesheet" href="style.css?v=20261225-silk1">
   <script defer src="bells.js"></script>
   <script defer src="gl-tree.js?v=20261225-gpu1"></script>
   <script defer src="particles.js?v=20261225-gpu1"></script>
   <script defer src="tree.js?v=20261225-gpu1"></script>
-  <script defer src="post.js?v=20261225-fold1"></script>
+  <script defer src="cord-physics.js?v=20261225-untie1"></script>
+  <script defer src="post.js?v=20261225-untie1"></script>
 </head>
 <body>
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -145,11 +146,12 @@
         <div class="fold-flap fold-top"><div class="fold-surface fold-front"><div class="fold-print"></div></div><div class="fold-surface fold-back cover-back"><span class="cover-pretitle">Christmas Post</span><strong>圣 诞 来 信</strong><span class="cover-rule">✧ ─── ✧</span></div></div>
         <div class="fold-flap fold-bottom"><div class="fold-surface fold-front"><div class="fold-print"></div></div><div class="fold-surface fold-back"></div></div>
         <svg id="letterCord" class="letter-cord" viewBox="0 0 400 106" fill="none" aria-hidden="true">
-          <path class="cord-shadow" id="cordShadowL"/><path class="cord-shadow" id="cordShadowR"/>
-          <path class="cord-line" id="cordLeft"/><path class="cord-line" id="cordRight"/>
+          <path class="cord-shadow" id="cordShadowL"/><path class="cord-shadow" id="cordShadowR"/><path class="cord-shadow" id="cordBridgeShadow"/>
+          <path class="cord-line" id="cordLeft"/><path class="cord-line" id="cordRight"/><path class="cord-line" id="cordBridge"/>
           <path class="cord-knot" id="cordKnot" d="M195 51q5-6 10 0-5 7-10 0Z"/>
+          <circle class="cord-grip" id="cordGrip" cx="252" cy="76" r="3.6"/>
         </svg>
-        <button type="button" id="unseal" aria-label="解开细绳，打开圣诞来信"><span>轻点解开细绳</span></button>
+        <button type="button" id="unseal" aria-label="轻点或向右拖动细绳，打开圣诞来信"><span>轻点或向右拉开细绳</span></button>
       </div>
     </div>
     <button type="button" class="close fold-close" id="foldClose" aria-label="关闭圣诞来信" hidden><svg class="icon"><use href="#i-close"/></svg></button>
