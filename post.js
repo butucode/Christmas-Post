@@ -52,43 +52,87 @@ function deliver() {
 deliver();
 window.addEventListener('hashchange', deliver);
 
+const trifold=$('#trifold'),editor=$('#letterEditor'),unseal=$('#unseal');
+const cardPanels=[$('#recipientFace'),$('#cardMessage'),$('#signatureFace')];
+let cardRun=0,cardTimers=[];
+function cancelCardTimers(){for(const timer of cardTimers)clearTimeout(timer);cardTimers=[];cardRun++;}
+function resetCard(){
+  cancelCardTimers();paper.classList.add('card-reset');paper.dataset.cardState='closed';
+  $('.tri-stage').style.removeProperty('--reading-h');
+  unseal.hidden=false;unseal.disabled=false;
+  for(const pane of cardPanels){pane.inert=true;pane.setAttribute('aria-hidden','true');}
+  $('#cardBody').scrollTop=0;$('.card-more').hidden=true;
+}
+function portraitCard(){return matchMedia('(max-aspect-ratio:9/10)').matches;}
+function expandReadingPanel(){
+  if(!portraitCard())return;
+  const body=$('#cardBody'),stage=$('.tri-stage'),extra=body.scrollHeight-body.clientHeight;
+  if(extra>3)stage.style.setProperty('--reading-h',Math.ceil(stage.offsetHeight+extra+8)+'px');
+}
+function showCardOverflow(){
+  const body=$('#cardBody');$('.card-more').hidden=portraitCard()||body.scrollHeight<=body.clientHeight+3;
+}
+function revealCard(){
+  if(!paper.open||!paper.classList.contains('reading'))return;
+  // Once the flaps open, a portrait card grows its center to fit the entire
+  // letter. The user scrolls the whole card, rather than a tiny nested area.
+  expandReadingPanel();paper.dataset.cardState='open';unseal.hidden=true;
+  for(const pane of cardPanels){pane.inert=false;pane.removeAttribute('aria-hidden');}
+  showCardOverflow();$('#cardTitle').focus({preventScroll:true});
+}
+function queueCard(delay,fn){
+  const token=cardRun;cardTimers.push(setTimeout(()=>{if(token===cardRun&&paper.open&&paper.classList.contains('reading'))fn();},delay));
+}
+function unsealCard(){
+  if(!paper.open||!paper.classList.contains('reading')||paper.dataset.cardState!=='closed')return;
+  unseal.disabled=true;
+  if(reduced.matches){revealCard();return;}
+  paper.dataset.cardState='untying';
+  queueCard(510,()=>{paper.dataset.cardState='unfolding';});
+  queueCard(1590,revealCard);
+}
+function closePost(){resetCard();paper.close();}
+unseal.addEventListener('click',unsealCard);
+reduced.addEventListener('change',()=>{if(reduced.matches&&paper.open&&paper.classList.contains('reading')&&['untying','unfolding'].includes(paper.dataset.cardState)){cancelCardTimers();revealCard();}});
+window.addEventListener('resize',()=>{if(paper.open&&paper.dataset.cardState==='open'){expandReadingPanel();showCardOverflow();}});
 function show(mode) {
+  resetCard();
   $('#surprise').hidden = true;
   $('.toast').hidden = true;
-  const composing = mode === 'compose';
-  const preview = mode === 'preview';
-  const letter = preview ? draft : currentLetter;
-  $('#paperTitle').textContent = composing ? '写封圣诞信' : preview ? '来信预览' : '圣诞来信';
-  $('#read').hidden = composing;
-  $('#read .actions').hidden = preview;
-  $('#share').hidden = !preview;
-  $('#compose').hidden = !composing;
-  $('#manual').hidden = true;
-  if (!composing) {
-    $('#letterTo').textContent = letter.to + '：';
-    $('#letterBody').textContent = letter.body;
-    $('#letterFrom').textContent = '—— ' + letter.from;
+  const reading=mode==='read',composing=mode==='compose',preview=mode==='preview';
+  const letter=preview?draft:currentLetter;
+  paper.classList.toggle('reading',reading);
+  paper.setAttribute('aria-labelledby',reading?'cardTitle':'paperTitle');
+  trifold.hidden=!reading;editor.hidden=reading;
+  $('#paperTitle').textContent=composing?'写封圣诞信':preview?'来信预览':'圣诞来信';
+  $('#read').hidden=composing;
+  $('#read .actions').hidden=preview;
+  $('#share').hidden=!preview;$('#compose').hidden=!composing;$('#manual').hidden=true;
+  if(!composing){
+    $('#letterTo').textContent=letter.to+'：';$('#letterBody').textContent=letter.body;$('#letterFrom').textContent='—— '+letter.from;
+    if(reading){$('#cardTo').textContent=letter.to;$('#cardBody').textContent=letter.body;$('#cardFrom').textContent='—— '+letter.from;}
   }
-  if (preview) {
-    $('#copy span').textContent = '复制分享链接';
-    $('#instructions').textContent = local ? '当前是本地预览。填入上线后的网页地址，即可生成分享链接。' : '把链接发给朋友，打开后就能拆开这封信。';
-    $('#hostField').hidden = !local;
+  if(preview){
+    $('#copy span').textContent='复制分享链接';
+    $('#instructions').textContent=local?'当前是本地预览。填入上线后的网页地址，即可生成分享链接。':'把链接发给朋友，打开后就能拆开这封信。';
+    $('#hostField').hidden=!local;
   }
-  paper.classList.toggle('opening', mode === 'read');
-  if (!paper.open) paper.showModal();
-  stopFrames();
-  paper.scrollTop = 0;
-  $('.close').focus({preventScroll:true});
+  if(!paper.open)paper.showModal();
+  // Flush the reset pose before enabling transitions, even on a rapid reopen.
+  void trifold.offsetWidth;paper.classList.remove('card-reset');
+  stopFrames();paper.scrollTop=0;
+  (reading?unseal:$('#letterEditor .close')).focus({preventScroll:true});
 }
-$('#open').addEventListener('click', () => show('read'));
-for (const id of ['write', 'reply', 'edit']) $('#'+id).addEventListener('click', () => show('compose'));
-$('.close').addEventListener('click', () => paper.close());
-$('#back').addEventListener('click', () => { paper.close(); lightTree(); });
-paper.addEventListener('click', e => { if (e.target === paper) paper.close(); });
-paper.addEventListener('close', () => {
-  schedule();
-  $('#address').value = '';
-  $('#manual').hidden = true;
+$('#open').addEventListener('click',()=>show('read'));
+for(const id of ['write','reply','edit','cardReply'])$('#'+id).addEventListener('click',()=>show('compose'));
+for(const button of document.querySelectorAll('#post .close'))button.addEventListener('click',closePost);
+for(const id of ['back','cardBack'])$('#'+id).addEventListener('click',()=>{closePost();lightTree();});
+paper.addEventListener('click',e=>{if(e.target===paper)closePost();});
+paper.addEventListener('cancel',resetCard);
+paper.addEventListener('close',()=>{
+  // A previously closed dialog may already have been synchronously reopened.
+  if(paper.open)return;
+  resetCard();schedule();$('#address').value='';$('#manual').hidden=true;
 });
 message.addEventListener('input', () => {
   message.setCustomValidity('');
@@ -143,6 +187,7 @@ $('#copy').addEventListener('click', async () => {
 const musicPulse = Bells.setup($("#music"),notify);
 
 $('.tree').addEventListener('pointerdown',()=>$('.card').classList.add('interacted'));
+$('.tree').addEventListener('keydown',()=>$('.card').classList.add('interacted'));
 const ideas=[
   '今年最喜欢的圣诞礼物，是又能和你多过一个冬天。',
   '愿你拆到喜欢的礼物，也等到想见的人。圣诞快乐！',
