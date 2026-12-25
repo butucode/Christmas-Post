@@ -1,7 +1,7 @@
 // A pine built in cylindrical coordinates. Each branch, bauble and light is
 // projected into the scene in real time. The original painting contains no tree.
-function createFir(canvas, control, reduced, invalidate) {
-  const ctx = canvas.getContext('2d');
+function createFir(canvas, control, reduced, invalidate, backend) {
+  let ctx = backend || canvas.getContext('2d');
   const tau=Math.PI*2, sin=Math.sin, cos=Math.cos;
   let seed=122512;
   const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
@@ -13,11 +13,12 @@ function createFir(canvas, control, reduced, invalidate) {
     ['#fffec2','#ffc342','#e78304','#9b3d0a','#46191d'],
     ['#cff6ff','#4ccbd5','#0e7191','#0a456b','#061938']
   ];
+  const tiles=[];
   function tile(w,h,draw) {
     const layer=document.createElement('canvas');
     layer.width=w; layer.height=h;
     draw(layer.getContext('2d'));
-    return layer;
+    tiles.push(layer);return layer;
   }
   function poly(g,shape,fill){
     g.fillStyle=fill; g.beginPath();
@@ -134,19 +135,14 @@ function createFir(canvas, control, reduced, invalidate) {
       }
     });
   }
-  // The expensive branch textures are only prepared when their style is selected.
-  let tiers;
-  function prepareBranches(){
-    if(tiers)return;
-    const sprays=Array.from({length:16},(_,i)=>sprig(i));
-    tiers=Array.from({length:11},(_,i)=>{
+  const sprays=Array.from({length:16},(_,i)=>sprig(i));
+  const tiers=Array.from({length:11},(_,i)=>{
     const r=46+25*i, y=119+52*i, count=12+i*3;
     return {r,y,branches:Array.from({length:count},(_,j)=>({
       a:(j+rnd()*.28)/count*tau+i*2.4, end:y+(rnd()-.5)*28,
       radius:r*(.95+rnd()*.12),img:sprays[Math.floor(rnd()*sprays.length)]
     }))};
-    });
-  }
+  });
   const baubles=[];
   for(let i=0;i<6;i++){
     const n=5+2*i;
@@ -163,11 +159,13 @@ function createFir(canvas, control, reduced, invalidate) {
   });
 
   let angle=.4, velocity=0, start=-8000, drag, moved=false, high=false, flash=-5000;
-  const particles=createParticlePine(ctx,{tile,light,twinkle,orb});
-  let particleMode=true;
+  const particles=ctx.gpu?createParticlePine(ctx,{tile,light,twinkle,orb}):null;
+  const shadeTile=tile(740,132,g=>{g.translate(370,66);g.scale(1,.17);const shade=g.createRadialGradient(0,0,30,0,0,364);shade.addColorStop(0,'#061337c9');shade.addColorStop(.62,'#12286293');shade.addColorStop(1,'#29478500');orb(g,0,0,365,shade);});
+  const trunkTile=tile(526,665,g=>{g.translate(263,0);const trunk=g.createLinearGradient(-260,0,260,0);trunk.addColorStop(0,'#092a42');trunk.addColorStop(.42,'#063640');trunk.addColorStop(.83,'#061c32');poly(g,[[0,27],[-253,611],[0,659],[253,611]],trunk);});
+  ctx.uploadTiles?.(tiles);
+  let particleMode=Boolean(ctx.gpu);
   function setStyle(mode){
-    particleMode=mode==='particles';
-    if(!particleMode)prepareBranches();
+    particleMode=Boolean(ctx.gpu&&mode==='particles');
     high=false;
     start=-8000;
     invalidate();
@@ -206,7 +204,7 @@ function createFir(canvas, control, reduced, invalidate) {
   const pathWide=new Path2D('M0 0H1672V940H0Z M941 920L956 803L963 791L1009 786L1012 748L1036 744L1028 732Q1043 691 1082 724Q1124 684 1137 741L1152 744L1160 756Q1177 767 1184 763Q1215 727 1233 763L1230 778L1243 788Q1257 768 1273 782Q1284 762 1293 787L1316 792L1320 909Z M1343 883L1356 774L1377 723L1341 671L1351 651L1390 695L1410 682L1405 651L1413 629L1440 602L1515 575L1550 706L1540 902Z');
   const pathTall=new Path2D('M0 0H941V1672H0Z M357 1590L363 1471L413 1469L413 1429L431 1425Q436 1377 465 1409Q499 1372 521 1421L533 1425L554 1435Q596 1413 601 1457L613 1468Q634 1436 657 1465L673 1472L677 1589Z M686 1580L695 1460L718 1402L682 1360L696 1340L738 1378L739 1327L761 1297L856 1261L912 1575Z');
 
-  function draw(t,dt,portrait,pulse,falling,quality,fullAspect){
+  function draw(t,dt,portrait,pulse,falling,fullAspect){
     const still=reduced.matches;
     const clock=still?0:t*.001;
     if(!drag&&!still){angle+=(.092+velocity)*dt;velocity*=Math.exp(-dt*3.8);}
@@ -221,30 +219,20 @@ function createFir(canvas, control, reduced, invalidate) {
     ctx.save();
     ctx.clip(portrait?pathTall:pathWide,'evenodd');
     ctx.translate(portrait?486:1143,portrait?913:132);
-    const ratio=fullAspect/(width/height);
+    const ratio=(fullAspect||canvas.width/canvas.height)/(width/height);
     const scale=portrait?.806:1;
     ctx.scale(scale*Math.min(1.18,Math.max(.76,1/ratio)),scale);
     const opacity=1-smooth(morph*1.65);
     if(particleMode && opacity>.01){
-      particles.draw(clock,turn,beat,wave,opacity,falling&&!still,portrait,quality);
+      particles.draw(clock,turn,beat,wave,opacity,falling&&!still,portrait);
     }else if(opacity>.01){
       ctx.globalAlpha=opacity;
-      ctx.save();
-      ctx.translate(0,654);
-      ctx.scale(1,.17);
-      const shade=ctx.createRadialGradient(0,0,30,0,0,364);
-      shade.addColorStop(0,'#061337c9');shade.addColorStop(.62,'#12286293');shade.addColorStop(1,'#29478500');
-      orb(ctx,0,0,365,shade);
-      ctx.restore();
-      const trunk=ctx.createLinearGradient(-260,0,260,0);
-      trunk.addColorStop(0,'#092a42');trunk.addColorStop(.42,'#063640');trunk.addColorStop(.83,'#061c32');
-      poly(ctx,[[0,27],[-253,611],[0,659],[253,611]],trunk);
+      ctx.drawImage(shadeTile,-370,588,740,132);
+      ctx.drawImage(trunkTile,-263,0,526,665);
       for(let i=tiers.length-1;i>=0;i--){
         const {branches,r,y}=tiers[i];
         const layers=[];
-        const count=Math.ceil(branches.length*quality.branches);
-        for(let j=0;j<count;j++){
-          const b=branches[Math.floor(j*branches.length/count)];
+        for(const b of branches){
           const azimuth=b.a+turn, front=cos(azimuth);
           if(front<-.52)continue;
           layers.push({b,front,x:sin(azimuth)*b.radius});
@@ -264,7 +252,7 @@ function createFir(canvas, control, reduced, invalidate) {
         }
       }
       // Wrap a lit wire around the surface, with the rear arcs occluded.
-      const stride=Math.round(420*quality.ribbon);
+      const stride=420;
       let pen=false;
       ctx.beginPath();
       const lamps=[];
@@ -298,7 +286,7 @@ function createFir(canvas, control, reduced, invalidate) {
     }
     // A rotating field of golden specks reshapes into a heart, then returns.
     ctx.globalCompositeOperation='lighter';
-    const amount=Math.round((morph>0||wave>.1?1500:particleMode?125:610)*quality.spark);
+    const amount=morph>0||wave>.1?1500:particleMode?125:610;
     for(let i=0;i<amount;i++){
       const p=sparkles[i], a=p.a+turn+clock*.035;
       let x=p.r*sin(a), y=p.h+cos(a)*p.r*.14;
@@ -311,12 +299,12 @@ function createFir(canvas, control, reduced, invalidate) {
       }
       const r=(.6+1.6*p.k+glimmer*.56)*(1+morph*.38+wave*.46);
       const v=(.32+.66*glimmer)*(.83+morph*.3);
-      if(morph>0&&i%Math.max(4,quality.haloStride*2)===0)light(x,y,r*6,v*morph);
+      if(morph>0&&i%4===0)light(x,y,r*6,v*morph);
       ctx.globalAlpha=clamp(v);
       ctx.fillStyle=p.c;ctx.fillRect(x-r*.5,y-r*.5,r,r);
       if((i%33===0 || (morph>.1 && i%15===0))&&glimmer>.68)twinkle(x,y,r*5,v);
     }
-    for(let i=0;i<Math.round(66*quality.snow);i++){
+    for(let i=0;i<66;i++){
       const f=(clock*.12+i*.618)%1,a=clock*.8+i*3.5;
       const x=sin(a)*(80+250*(1-f)),y=640-650*f;
       const power=sin(f*Math.PI)*(.5+.43*cos(clock*3+i));
@@ -332,6 +320,7 @@ function createFir(canvas, control, reduced, invalidate) {
     ctx.globalCompositeOperation='lighter';
     light(0,0,39,.56);twinkle(0,0,31,shine*.63);
     ctx.restore();
+    ctx.finish?.();
   }
-  return {draw,setStyle,flash(){flash=performance.now();invalidate();}};
+  return {draw,setStyle,useFallback(fallback){canvas=fallback;ctx=fallback.getContext('2d');particleMode=false;high=false;start=-8000;invalidate();},flash(){flash=performance.now();invalidate();}};
 }

@@ -76,7 +76,7 @@ function show(mode) {
   }
   paper.classList.toggle('opening', mode === 'read');
   if (!paper.open) paper.showModal();
-  pauseFrames();
+  stopFrames();
   paper.scrollTop = 0;
   $('.close').focus({preventScroll:true});
 }
@@ -192,105 +192,98 @@ for (const [selector, lines] of [['.gifts',gifts],['.snowman',snowman]]) {
 }
 
 const weather = $('#weather');
-let falling = !reduced.matches;
-let portrait, W, H, flakes=[], frame=0;
-const snowCanvas = $('#snow');
-const glowCanvas = $('#lights');
-const snow = snowCanvas.getContext('2d');
-const glow = glowCanvas.getContext('2d');
-const coarse = matchMedia('(pointer: coarse)');
-function mobileLayout(){return coarse.matches||Math.min(innerWidth,innerHeight)<600;}
-// Decrease geometry and backing-store pixels together. The base mobile tier
-// keeps ~5,100 points across every whorl, including the white snow caps.
-const qualityTiers=[
-  {density:1,ribbon:.8,haloStride:3,dpr:1.6,branches:1,spark:1,snow:1},
-  {density:.60,ribbon:.65,haloStride:3,dpr:1.35,branches:1,spark:.9,snow:.9},
-  {density:.34,ribbon:.55,haloStride:2,dpr:1.2,branches:1,spark:.85,snow:.8},
-  {density:.23,ribbon:.44,haloStride:4,dpr:1,branches:.86,spark:.75,snow:.68},
-  {density:.15,ribbon:.34,haloStride:5,dpr:.85,branches:.75,spark:.62,snow:.55},
-  {density:.10,ribbon:.27,haloStride:6,dpr:.72,branches:.62,spark:.46,snow:.47},
-  {density:.075,ribbon:.22,haloStride:7,dpr:.60,branches:.53,spark:.40,snow:.38}
-];
-function initialTier(){return mobileLayout()?2:0;}
-const performanceByStyle={particles:{tier:initialTier(),fps:30},classic:{tier:initialTier(),fps:30}};
-let style='particles',lastMobile=mobileLayout(),treeDirty=true,snowDirty=true;
-let lastTree=0,lastSnow=0,nextTree=0,nextSnow=0,previousFrame=0;
-let samples={start:0,count:0,cost:0,slow:0,frameCount:0,frameSlow:0,gap:0};
-let goodWindows=0,lastAdjustment=-10000,fullAspect=1,warmUntil=0;
-const fir = createFir(glowCanvas,$(".tree"),reduced,schedule);
-const treeOptions = document.querySelectorAll('[data-fir]');
-for (const button of treeOptions) {
+let falling=!reduced.matches;
+let portrait,W,H,flakes=[],frame=0,lastTree=0,lastSnow=0,nextTree=0,nextSnow=0,lastRAF=0;
+let treeDirty=true,snowDirty=true,fullAspect=1,treeFPS=60;
+const snowCanvas=$('#snow'),snow=snowCanvas.getContext('2d');
+let glowCanvas=$('#lights'),backend=null,glow=null,fallback=false;
+const particleButton=$('[data-fir="particles"]'),classicButton=$('[data-fir="classic"]');
+function newCanvas(old){
+  const fresh=document.createElement('canvas');fresh.id=old.id;fresh.setAttribute('aria-hidden','true');
+  fresh.style.cssText=old.style.cssText;old.replaceWith(fresh);return fresh;
+}
+try{backend=createTreeGPU(glowCanvas);if(backend&&/swiftshader|llvmpipe|software rasterizer|basic render driver/i.test(backend.renderer())){backend=null;}}catch(e){console.warn('Tree renderer unavailable:',e);}
+if(!backend){glowCanvas=newCanvas(glowCanvas);glow=glowCanvas.getContext('2d');fallback=true;treeFPS=30;}
+else glow=backend.ctx;
+let fir;
+try{fir=createFir(glowCanvas,$(".tree"),reduced,schedule,backend?.ctx);}
+catch(e){console.warn('Tree atlas unavailable:',e.message);glowCanvas=newCanvas(glowCanvas);glow=glowCanvas.getContext('2d');backend=null;fallback=true;treeFPS=30;fir=createFir(glowCanvas,$(".tree"),reduced,schedule);}
+let style='particles';
+function disableParticles(message){
+  fallback=true;style='classic';treeFPS=30;
+  particleButton.setAttribute('aria-pressed','false');particleButton.disabled=true;
+  particleButton.title='当前浏览器的图形加速不可用';
+  classicButton.setAttribute('aria-pressed','true');notify(message,5500);
+}
+function fallbackToClassic(message){
+  if(fallback)return;
+  // Replacing once on an actual GL failure is deliberate; no dynamic backing
+  // store resizing or density changes occur during ordinary animation.
+  stopFrames();glowCanvas=newCanvas(glowCanvas);glow=glowCanvas.getContext('2d');backend=null;
+  geometryKey='';disableParticles(message);fir.useFallback(glowCanvas);fitGlow();schedule();
+}
+if(fallback){disableParticles('当前浏览器未提供可用的图形加速，已开启经典松枝树。');fir.setStyle('classic');}
+else glowCanvas.addEventListener('webglcontextlost',e=>{e.preventDefault();fallbackToClassic('图形加速暂时不可用，已切换到经典松枝树。');});
+for(const button of document.querySelectorAll('[data-fir]')){
   button.addEventListener('click',()=>{
-    if (button.getAttribute('aria-pressed')==='true') return;
-    for (const option of treeOptions) option.setAttribute('aria-pressed',String(option===button));
+    if(button.disabled||button.getAttribute('aria-pressed')==='true')return;
     style=button.dataset.fir;
-    resetSampling();fitGlow();lastTree=nextTree=0;
+    particleButton.setAttribute('aria-pressed',String(style==='particles'));
+    classicButton.setAttribute('aria-pressed',String(style==='classic'));
     fir.setStyle(style);
+    treeFPS=fallback?30:60;resetPacing();schedule();
   });
 }
 function lightTree(){fir.flash();}
-function tier(){return qualityTiers[performanceByStyle[style].tier];}
-function scaleFor(w,h,cap){
-  return Math.min(devicePixelRatio||1,cap,2300/Math.max(w,h));
+let geometryKey='';
+function resolution(w,h,cap,maxPixels){
+  return Math.min(devicePixelRatio||1,cap,Math.sqrt(maxPixels/Math.max(1,w*h)),4096/Math.max(1,w,h));
 }
 function fitSnow(){
-  const scale=scaleFor(W,H,mobileLayout()?1:1.25);
-  const w=Math.max(1,Math.round(W*scale)),h=Math.max(1,Math.round(H*scale));
+  const ratio=resolution(W,H,2,2200000);
+  const w=Math.max(1,Math.round(W*ratio)),h=Math.max(1,Math.round(H*ratio));
   if(snowCanvas.width!==w||snowCanvas.height!==h){snowCanvas.width=w;snowCanvas.height=h;}
-  snow.setTransform(w/W,0,0,h/H,0,0);
-  snowDirty=true;
+  snow.setTransform(w/W,0,0,h/H,0,0);snowDirty=true;
 }
 function fitGlow(){
-  // Only the tree area needs a transparent backing store; the painting
-  // still fills the entire panorama. Preserve the original scene projection.
   const scene=glowCanvas.parentElement;
   const width=portrait?941:1672,height=portrait?1672:941;
-  const x=portrait?0:550,y=portrait?650:0;
-  const cropWidth=width-x,cropHeight=height-y;
-  glowCanvas.style.left=x/width*100+'%';
-  glowCanvas.style.top=y/height*100+'%';
-  glowCanvas.style.width=cropWidth/width*100+'%';
-  glowCanvas.style.height=cropHeight/height*100+'%';
+  const x=portrait?0:550,y=portrait?650:0,cw=width-x,ch=height-y;
   const sw=Math.max(1,scene.clientWidth),sh=Math.max(1,scene.clientHeight);
   fullAspect=sw/sh;
-  const scale=scaleFor(sw,sh,tier().dpr);
-  const w=Math.max(1,Math.round(sw*cropWidth/width*scale)),h=Math.max(1,Math.round(sh*cropHeight/height*scale));
+  const cssw=sw*cw/width,cssh=sh*ch/height;
+  // Fixed, sharp DPR: native up to 3x, with a 2.8MP allocation ceiling.
+  // Never lower resolution or remove particles in response to frame timing.
+  const ratio=resolution(cssw,cssh,fallback?2:3,2800000);
+  const w=Math.max(1,Math.round(cssw*ratio)),h=Math.max(1,Math.round(cssh*ratio));
+  const key=[w,h,x,y,cw,ch,sw,sh].join('/');
+  if(key===geometryKey)return;
+  geometryKey=key;
+  glowCanvas.style.left=x/width*100+'%';glowCanvas.style.top=y/height*100+'%';
+  glowCanvas.style.width=cw/width*100+'%';glowCanvas.style.height=ch/height*100+'%';
   if(glowCanvas.width!==w||glowCanvas.height!==h){glowCanvas.width=w;glowCanvas.height=h;}
-  const sx=w/cropWidth,sy=h/cropHeight;
-  glow.setTransform(sx,0,0,sy,-x*sx,-y*sy);
-  glowCanvas.dataset.quality=String(performanceByStyle[style].tier);
+  glowCanvas.dataset.backend=fallback?'canvas-classic':'webgl';
+  if(backend)glow.setScene(x,y,cw,ch,width,height);
+  else glow.setTransform(w/cw,0,0,h/ch,-x*w/cw,-y*h/ch);
   treeDirty=true;nextTree=0;
 }
-function resetSampling(now=0){
-  samples={start:now,count:0,cost:0,slow:0,frameCount:0,frameSlow:0,gap:0};
-  goodWindows=0;previousFrame=0;lastAdjustment=performance.now();warmUntil=lastAdjustment+1500;
-}
-function resize() {
+function resize(){
   const w=Math.max(1,snowCanvas.offsetWidth),h=Math.max(1,snowCanvas.offsetHeight);
-  const isPortrait=matchMedia('(max-aspect-ratio: 9/10)').matches;
-  if(mobileLayout()!==lastMobile){
-    lastMobile=mobileLayout();
-    for(const q of Object.values(performanceByStyle)){q.tier=initialTier();q.fps=30;}
-  }
-  if(!flakes.length||W!==w||H!==h) {
-    W=w;H=h;
+  portrait=matchMedia('(max-aspect-ratio: 9/10)').matches;
+  if(!flakes.length||W!==w||H!==h){
+    W=w;H=h;fitSnow();
     flakes=Array.from({length:Math.min(190,Math.max(56,W*H/9000))},()=>{
       const depth=Math.random()**2;
-      return{x:Math.random()*W,y:Math.random()*H,radius:.65+depth*(W>700?2.5:1.6),
-        speed:18+depth*46,alpha:.22+Math.random()*.56,phase:Math.random()*6.28};
+      return{x:Math.random()*W,y:Math.random()*H,radius:.65+depth*(W>700?2.5:1.6),speed:18+depth*46,alpha:.22+Math.random()*.56,phase:Math.random()*6.28};
     });
-  }
-  portrait=isPortrait;fitSnow();fitGlow();resetSampling();schedule();
+  }else fitSnow();
+  fitGlow();schedule();
 }
-function drawSnow(t,dt) {
-  snow.clearRect(0,0,W,H);
-  if (!falling) return;
-  snow.fillStyle='#fff';
-  // Keep the same spatial density for flakes, even at lower tree quality.
-  for (const f of flakes) {
+function drawSnow(t,dt){
+  snow.clearRect(0,0,W,H);if(!falling)return;snow.fillStyle='#fff';
+  for(const f of flakes){
     f.y+=f.speed*dt;f.x+=(6+Math.sin(t*.001+f.phase)*15)*dt;
-    if(f.y>H+6){f.y=-6;f.x=Math.random()*W;}
-    if(f.x>W+6)f.x=-4;
+    if(f.y>H+6){f.y=-6;f.x=Math.random()*W;}if(f.x>W+6)f.x=-4;
     snow.globalAlpha=f.alpha*(.8+.2*Math.sin(t*.0016+f.phase));
     snow.beginPath();snow.arc(f.x,f.y,f.radius,0,Math.PI*2);snow.fill();
   }
@@ -298,92 +291,49 @@ function drawSnow(t,dt) {
 function active(){return !document.hidden&&!paper.open;}
 function enqueue(){if(!frame&&active())frame=requestAnimationFrame(draw);}
 function schedule(){treeDirty=true;enqueue();}
-function pauseFrames(){
-  cancelAnimationFrame(frame);frame=0;lastTree=lastSnow=nextTree=nextSnow=0;
-  resetSampling();
-}
-// Motion of the two canvases is paced independently, but they share one UI
-// thread, so the adaptive governor keeps costly tree work off snow-only frames.
-function deadline(next,t,period){
-  if(!next||t-next>period)return t+period;
-  return next+period;
-}
-function tune(t,cost,gap) {
-  if(reduced.matches)return;
-  const q=performanceByStyle[style];
-  if(!samples.start)samples.start=t;
-  if(gap>0){
-    samples.frameCount++;samples.gap+=gap;
-    // Low-power iOS may deliver a steady 30 Hz display cadence. That is not overload.
-    if(gap>44)samples.frameSlow++;
-  }
-  if(cost!==null){samples.count++;samples.cost+=cost;if(cost>26)samples.slow++;}
-  if(t-samples.start<850||samples.count<5)return;
-  const mean=samples.cost/samples.count;
-  const badFrame=samples.frameCount?samples.frameSlow/samples.frameCount:0;
-  const avgGap=samples.frameCount?samples.gap/samples.frameCount:16.7;
-  const heavy=mean>20||samples.slow/samples.count>.20||badFrame>.28||avgGap>38;
-  const moderate=mean>10.5||badFrame>.12||avgGap>20;
-  const ample=mean<8&&badFrame<.07&&avgGap<18.5;
-  const now=performance.now();
-  let changed=false;
-  // Allow one short warmup for image decode and canvas allocation, but react
-  // immediately when severe CPU pressure is already evident.
-  if(now<warmUntil&&mean<45){samples={start:t,count:0,cost:0,slow:0,frameCount:0,frameSlow:0,gap:0};return;}
-  if(heavy){
-    if(q.fps===60)q.promoteAfter=now+9000;
-    q.fps=30;goodWindows=0;
-    if(q.tier<qualityTiers.length-1&&now-lastAdjustment>700){
-      q.tier++;fitGlow();lastAdjustment=now;changed=true;
-    }
-  }else if(moderate){
-    goodWindows=0;
-    if(q.fps===60){q.fps=30;q.promoteAfter=now+9000;lastAdjustment=now;changed=true;}
-  }else if(ample){
-    goodWindows++;
-    // Promote cadence before density; never bounce between tiers on a
-    // temporary fast frame. A failed upgrade has a fresh cooldown.
-    if(q.fps===30&&goodWindows>=2&&now-lastAdjustment>1600&&now>=(q.promoteAfter||0)){
-      q.fps=60;lastAdjustment=now;changed=true;
-    }else if(q.fps===60&&goodWindows>=9&&now-lastAdjustment>18000&&q.tier>initialTier()){
-      q.tier--;fitGlow();lastAdjustment=now;changed=true;
-    }
+let windowStart=0,samples=0,costSum=0,gaps=0,slowGaps=0,goodWindows=0,upgradeAfter=0;
+function resetPacing(){windowStart=0;samples=costSum=gaps=slowGaps=goodWindows=0;lastRAF=0;nextTree=nextSnow=0;}
+function stopFrames(){cancelAnimationFrame(frame);frame=0;lastTree=lastSnow=0;resetPacing();}
+function deadline(next,t,period){return !next||t-next>period?t+period:next+period;}
+function pace(t,cost,gap){
+  if(fallback||reduced.matches)return;
+  if(!windowStart)windowStart=t;
+  if(cost!==null){samples++;costSum+=cost;}
+  if(gap>0){gaps++;if(gap>23)slowGaps++;}
+  if(t-windowStart<1100||samples<6)return;
+  const costly=costSum/samples>11.5,missed=gaps>0&&slowGaps/gaps>.30;
+  if(treeFPS===60&&(costly||missed)){treeFPS=30;upgradeAfter=t+9000;nextTree=0;goodWindows=0;}
+  else if(treeFPS===30&&!costly&&!missed&&costSum/samples<7&&t>=upgradeAfter){
+    if(++goodWindows>=4){treeFPS=60;nextTree=0;goodWindows=0;}
   }else goodWindows=0;
-  if(changed){goodWindows=0;nextTree=nextSnow=0;}
-  samples={start:t,count:0,cost:0,slow:0,frameCount:0,frameSlow:0,gap:0};
+  windowStart=t;samples=costSum=gaps=slowGaps=0;
 }
-function draw(t) {
+function draw(t){
   frame=0;if(!active())return;
-  const still=reduced.matches;
-  const previous=previousFrame;previousFrame=t;
-  let cost=null;
-  const q=performanceByStyle[style],period=1000/q.fps;
-  const snowPeriod=1000/(q.tier>=4?30:60);
+  const gap=lastRAF?t-lastRAF:0;lastRAF=t;
+  const still=reduced.matches,snowPeriod=1000/60,treePeriod=1000/treeFPS;
   if(snowDirty||(falling&&(!nextSnow||t>=nextSnow-1))){
     const dt=lastSnow?Math.min(.12,Math.max(0,(t-lastSnow)/1000)):0;
-    if(falling||snowDirty)drawSnow(t,dt);
-    lastSnow=t;snowDirty=false;nextSnow=deadline(nextSnow,t,snowPeriod);
+    drawSnow(t,dt);lastSnow=t;snowDirty=false;nextSnow=deadline(nextSnow,t,snowPeriod);
   }
-  if((still?treeDirty:(!nextTree||t>=nextTree-1))){
+  let cost=null;
+  if(still?treeDirty:(!nextTree||t>=nextTree-1)){
     const dt=lastTree?Math.min(.12,Math.max(0,(t-lastTree)/1000)):0;
-    lastTree=t;nextTree=deadline(nextTree,t,period);treeDirty=false;
-    const mark=performance.now();
-    fir.draw(t,dt,portrait,musicPulse(),falling,tier(),fullAspect);
-    cost=performance.now()-mark;
+    lastTree=t;nextTree=deadline(nextTree,t,treePeriod);treeDirty=false;
+    const begin=performance.now();
+    try{fir.draw(t,dt,portrait,musicPulse(),falling,fullAspect);}
+    catch(e){if(!fallback){console.warn('Tree renderer switched to Canvas:',e.message);fallbackToClassic('图形加速暂时不可用，已切换到经典松枝树。');return;}throw e;}
+    cost=performance.now()-begin;
   }
-  tune(t,cost,previous?t-previous:0);
-  if(falling||!still||treeDirty||snowDirty)enqueue();
+  pace(t,cost,gap);if(falling||!still||treeDirty||snowDirty)enqueue();
 }
-function changeSnow(value) {
-  falling=value;weather.setAttribute('aria-pressed',String(falling));
-  weather.title=falling?'暂停飘雪':'开启飘雪';
+function changeSnow(value){
+  falling=value;weather.setAttribute('aria-pressed',String(value));weather.title=value?'暂停飘雪':'开启飘雪';
   snowDirty=true;lastSnow=nextSnow=0;schedule();
 }
 weather.addEventListener('click',()=>changeSnow(!falling));
-reduced.addEventListener('change',()=>{pauseFrames();changeSnow(!reduced.matches);});
-document.addEventListener('visibilitychange',()=>{
-  if(document.hidden)pauseFrames();else{pauseFrames();schedule();}
-});
+reduced.addEventListener('change',()=>{stopFrames();changeSnow(!reduced.matches);});
+document.addEventListener('visibilitychange',()=>{stopFrames();if(!document.hidden)schedule();});
 window.addEventListener('resize',resize);
 new ResizeObserver(resize).observe($('.card'));
 resize();changeSnow(falling);

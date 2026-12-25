@@ -231,3 +231,6 @@ h2{margin:3px 0 0;color:#1b5144;font:600 29px/1.25 var(--serif);letter-spacing:.
   .tree-picker button{position:relative;min-width:57px}
   .tree-picker button:before{content:"";position:absolute;inset:-4px 0}
 }
+
+/* The classic canvas remains usable on browsers without a working GL context. */
+.tree-picker button:disabled{opacity:.45;cursor:not-allowed;pointer-events:auto;filter:none}

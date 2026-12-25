@@ -23,8 +23,6 @@ function createParticlePine(ctx,{tile,light,twinkle,orb}) {
     dot('#68caff','#126aff'),dot('#bbffe6','#18d8aa'),dot('#d1f2ff','#4f93e1'),
     dot('#fffefd','#96c7ff'),dot('#fff3bb','#ff9114'),dot('#ffbc54','#ff6b18')
   ];
-  const cores=["#47ff94","#2deba6","#45ffbf","#68caff","#bbffe6","#d1f2ff","#fffefd","#fff3bb","#ffbc54"];
-  const levels=[.24,.46,.72,1];
   function stamp(sprite,x,y,r,a){
     ctx.globalAlpha=alpha(a);
     ctx.drawImage(sprite,x-r,y-r,r*2,r*2);
@@ -51,7 +49,7 @@ function createParticlePine(ctx,{tile,light,twinkle,orb}) {
   const points=[];
   function point(a,r,y,size,tint,power) {
     points.push({sx:sin(a),sz:cos(a),r,y,size,img:grains[tint],
-      tint,power,phase:random()*tau,speed:1.1+random()*2.2});
+      power,phase:random()*tau,speed:1.1+random()*2.2,back:points.length%3?1:0});
   }
   // The tree has a deep core and nine whorls. Each spray bends up at its tip.
   for(let i=0;i<1650;i++){
@@ -140,45 +138,39 @@ function createParticlePine(ctx,{tile,light,twinkle,orb}) {
     return {f,r:25+f*274,h:55+f*561,a:f*loops+.48,
       dx:noise()*9,dy:noise()*14,tw:random()*tau,sz:2.7+random()*3.2};
   });
-  function garland(time,turn,beat,wave,opacity,quality){
-    const count=Math.round(ribbon.length*quality.ribbon), stride=ribbon.length/count;
-    const thin=new Path2D(),goldDust=new Path2D();
-    for(let j=0;j<count;j++){
-      const i=Math.floor(j*stride),p=ribbon[i], a=p.a+turn, z=cos(a);
+  function garland(time,turn,beat,wave,opacity){
+    if(ctx.gpu)ctx.ribbon(ribbon,grains,time,turn,beat,wave,opacity);
+    for(let i=ctx.gpu?6:0;i<ribbon.length;i+=ctx.gpu?12:1){
+      const p=ribbon[i], a=p.a+turn, z=cos(a);
       if(z<-.42)continue;
       const x=p.r*sin(a), y=p.h+z*p.r*.161;
       const power=opacity*alpha((z+.42)*1.88)*alpha((1-p.f)*47);
       const flow=Math.max(0,cos(4*p.a-3.6*time))**6;
       const glimmer=.74+.21*sin(3*time+p.tw)+beat*.21+wave*.23;
       const v=power*glimmer;
-      // Batch bright cores; add halo only to spaced lamps, not every grain.
-      const r=(1.45+.55*flow)/Math.sqrt(quality.ribbon);
-      thin.moveTo(x+r,y);thin.arc(x,y,r,0,tau);
-      const d=(.5+p.sz*.13)/Math.sqrt(quality.ribbon);
-      goldDust.rect(x+p.dx-d,y+p.dy-d,d*2,d*2);
-      const lace=10*sin(p.a*2.4+time*.45);
-      if(j%2===0)goldDust.rect(x+2*sin(a)-d,y+lace-d,d*2,d*2);
-      if(j%Math.max(3,Math.round(14*quality.ribbon))!==1)continue;
+      if(!ctx.gpu){
+        stamp(grains[7],x,y,4.2+flow*1.6,power*.78);
+        stamp(grains[8],x+p.dx,y+p.dy,p.sz,v);
+        const lace=10*sin(p.a*2.4+time*.45);
+        if(i%2===0)stamp(grains[7],x+2*sin(a),y+lace,3.8,v*.85);
+      }
+      if(i%12!==6)continue;
       const size=10+2.6*z+beat*2+flow*3;
       light(x,y,size*2.4,v*.91);
       stamp(grains[7],x,y,size,v);
-      if(j%Math.max(9,Math.round(60*quality.ribbon))===1||flow>.88)twinkle(x,y,size*(1.06+flow*.4),v);
+      if(i%60===6||flow>.88)twinkle(x,y,size*(1.06+flow*.4),v);
     }
-    ctx.globalAlpha=.92*opacity;ctx.fillStyle=cores[7];ctx.fill(thin);
-    ctx.globalAlpha=.75*opacity;ctx.fillStyle=cores[8];ctx.fill(goldDust);
   }
-  function draw(time,turn,beat,wave,opacity,falling,portrait,quality){
+  function draw(time,turn,beat,wave,opacity,falling,portrait){
     ctx.save();
     ctx.globalAlpha=opacity;
     ctx.drawImage(shade,-380,-61);
     ctx.globalCompositeOperation='lighter';
     const c=cos(turn),s=sin(turn);
-    const count=Math.round(points.length*quality.density),stride=points.length/count;
-    const mag=(portrait?1.11:1)*Math.min(1.66,Math.pow(1/quality.density,.22));
-    // One path per color and brightness band reduces thousands of canvas draws.
-    const batches=Array.from({length:7*levels.length},()=>new Path2D());
-    for(let j=0;j<count;j++){
-      const i=Math.floor(j*stride),p=points[i];
+    const mag=portrait?1.11:1;
+    if(ctx.gpu)ctx.cloud(points,time,turn,beat,wave,opacity,mag);
+    for(let i=0;i<points.length;i+=ctx.gpu?63:1){
+      const p=points[i];
       const z=p.sz*c-p.sx*s;
       if(z<-.32 && i%3)continue;
       const x=(p.sx*c+p.sz*s)*p.r;
@@ -187,16 +179,8 @@ function createParticlePine(ctx,{tile,light,twinkle,orb}) {
       const visibility=i%3?alpha((z+.32)*4):1;
       const brightness=p.power*opacity*(.61+.39*z)*(shimmer+beat*.16+wave*.26)*visibility;
       const r=p.size*mag*(.86+.14*z+.16*shimmer);
-      if(brightness<.035)continue;
-      const level=Math.min(3,Math.floor(brightness*4));
-      const batch=batches[p.tint*4+level];
-      const core=r*(p.tint>=5?.35:.31);
-      batch.rect(x-core,y-core,core*2,core*2);
-      if(j%quality.haloStride===0&&brightness>.14)stamp(p.img,x,y,r,brightness);
-      if(j%71===0&&z>0&&shimmer>.66)twinkle(x,y,r*1.76,brightness);
-    }
-    for(let i=0;i<batches.length;i++){
-      ctx.fillStyle=cores[i>>2];ctx.globalAlpha=levels[i%4]*opacity;ctx.fill(batches[i]);
+      if(!ctx.gpu)stamp(p.img,x,y,r,brightness);
+      if(i%63===0&&z>0&&shimmer>.64)twinkle(x,y,r*1.76,brightness);
     }
     ctx.globalCompositeOperation='source-over';
     for(const p of ornaments){
@@ -213,10 +197,10 @@ function createParticlePine(ctx,{tile,light,twinkle,orb}) {
       }
     }
     ctx.globalCompositeOperation='lighter';
-    garland(time,turn,beat,wave,opacity,quality);
+    garland(time,turn,beat,wave,opacity);
     if(falling){
       // Free crystals drift across the tips, independent of the turning boughs.
-      for(let i=0;i<Math.round(110*quality.snow);i++){
+      for(let i=0;i<110;i++){
         const f=(i*.618+time*(.042+.022*sin(i)))%1,a=i*2.39+.21*time;
         const x=(i%2?-1:1)*(40+f*281+26*sin(a)+13*cos(6*a));
         const y=f*668+10*sin(3*a);
