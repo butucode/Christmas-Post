@@ -11,12 +11,12 @@
   <meta property="og:type" content="website">
   <title>圣诞邮局 · 有一封信寄给你</title>
   <link rel="icon" type="image/svg+xml" href="assets/post.svg">
-  <link rel="stylesheet" href="style.css?v=20261225-card1">
+  <link rel="stylesheet" href="style.css?v=20261225-fold1">
   <script defer src="bells.js"></script>
   <script defer src="gl-tree.js?v=20261225-gpu1"></script>
   <script defer src="particles.js?v=20261225-gpu1"></script>
   <script defer src="tree.js?v=20261225-gpu1"></script>
-  <script defer src="post.js?v=20261225-card1"></script>
+  <script defer src="post.js?v=20261225-fold1"></script>
 </head>
 <body>
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -89,34 +89,8 @@
     <output id="surprise" hidden></output>
   </main>
   <dialog aria-labelledby="paperTitle" id="post">
-    <section id="trifold" hidden aria-labelledby="cardTitle">
-      <div class="tri-heading"><h2 id="cardTitle" class="sr-only" tabindex="-1">圣诞三折贺卡</h2><button type="button" class="close card-close" id="cardClose" title="关闭贺卡" aria-label="关闭贺卡"><svg class="icon"><use href="#i-close"/></svg></button></div>
-      <div class="tri-layout"><div class="tri-stage">
-        <article class="tri-center tri-paper" id="cardMessage" aria-hidden="true" inert>
-          <div class="letter-rule"><span>✧</span><span>一 封 冬 日 来 信</span><span>✧</span></div><p id="cardBody" tabindex="0"></p><span class="card-more" hidden>向上滑动，读完这封信</span><div class="letter-end" aria-hidden="true">· ❦ ·</div>
-        </article>
-        <div class="tri-leaf tri-left">
-          <section class="tri-face tri-inside tri-paper tri-recipient" id="recipientFace" aria-hidden="true" inert>
-            <svg class="card-holly" viewBox="0 0 200 79" aria-hidden="true"><path d="M20 63q69-49 80-36 20-17 80 36M100 28v38" stroke="#36594b" stroke-width="1.8" fill="none"/><g fill="#345b4d" stroke="#c4a467" stroke-width=".65"><path d="M40 49q-20-28-32-19 6 20 32 19M63 36Q43 8 29 13q9 24 34 23M82 30Q67 2 55 6q9 24 27 24M158 49q20-28 32-19-6 20-32 19M137 36q20-28 34-23-9 24-34 23M118 30q15-28 27-24-9 24-27 24"/><path d="M43 49q-20 5-25 17 21 3 25-17M68 38q-12 20-29 18 9-17 29-18M157 49q20 5 25 17-21 3-25-17M132 38q12 20 29 18-9-17-29-18"/></g><g fill="#a13733"><circle cx="92" cy="24" r="6"/><circle cx="108" cy="24" r="6"/><circle cx="100" cy="35" r="6"/></g><path d="m86 58 14 6 14-6" stroke="#b99657" fill="none"/></svg>
-            <span class="tri-kicker">CHRISTMAS POST · DEC 25</span><img class="card-wordmark" src="assets/greeting.webp" alt="Merry Christmas"><span class="card-recipient-label">为 你 而 来</span><h3 id="cardTo"></h3><div class="little-rule" aria-hidden="true">✧ ───── ✧</div><span class="tri-note">愿冬夜的星光<br>落进你的好梦里</span>
-          </section>
-          <div class="tri-face tri-outside tri-paper inner-cover" aria-hidden="true"><span>✦</span></div>
-        </div>
-        <div class="tri-leaf tri-right">
-          <section class="tri-face tri-inside tri-paper tri-signature" id="signatureFace" aria-hidden="true" inert>
-            <span class="tri-kicker">WITH WARMEST WISHES</span><div class="winter-vignette" aria-hidden="true"><img src="assets/scene-night.webp" alt=""><i>✧</i></div><p class="card-sign-label">暖 意 相 伴</p><p id="cardFrom"></p><div class="card-actions"><button type="button" class="plain" id="cardBack">回到雪夜</button><button type="button" class="red" id="cardReply"><svg class="icon"><use href="#i-write"/></svg>我也写一封</button></div>
-          </section>
-          <div class="tri-face tri-outside tri-paper cover-face" aria-hidden="true"><div class="cover-border"></div><span class="cover-edition">PRIVATE GREETING <b>·</b> 25 DEC</span><svg class="cover-star" viewBox="0 0 40 40" fill="none"><path d="M20 2 23 16l15 4-15 4-3 14-3-14L2 20l15-4Z" fill="#c39553"/><circle cx="20" cy="20" r="3" fill="#f9edd0"/></svg><img src="assets/greeting.webp" class="cover-wordmark" alt=""><div class="cover-bottom"><span>CHRISTMAS POST</span><b>一 封 寄 给 你 的 圣 诞 贺 卡</b></div></div>
-        </div>
-        <svg class="card-ribbon" viewBox="0 0 360 140" fill="none" aria-hidden="true">
-          <defs><linearGradient id="satin-band" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#54131d"/><stop offset=".19" stop-color="#a73943"/><stop offset=".48" stop-color="#852633"/><stop offset=".76" stop-color="#b03c42"/><stop offset="1" stop-color="#591622"/></linearGradient><linearGradient id="satin-bow" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#591623"/><stop offset=".37" stop-color="#b7464b"/><stop offset=".6" stop-color="#812331"/><stop offset="1" stop-color="#5b1421"/></linearGradient><linearGradient id="satin-knot" x1="0" x2="1" y1="0" y2=".75"><stop stop-color="#631925"/><stop offset=".45" stop-color="#c3615e"/><stop offset="1" stop-color="#581624"/></linearGradient></defs>
-          <g class="ribbon-left"><path d="M0 53h181v28H0z" fill="url(#satin-band)"/><path d="M0 55h181M0 79h181" stroke="#d9ad6a" stroke-width="1.1" opacity=".9"/><path d="M176 66c-22 10-50 30-58 59l-13-9-11 10c12-42 42-51 76-66z" fill="url(#satin-bow)" stroke="#ca9561" stroke-width="1.2"/><path d="M182 66C150 15 105 12 78 32c-26 20 1 48 33 49 24 1 49-5 71-15Z" fill="url(#satin-bow)" stroke="#d4a164" stroke-width="1.5"/><path d="M177 63c-35-26-62-30-79-20-15 9-3 26 15 29 18 4 38-1 64-9Z" fill="#491421" opacity=".9"/><path d="M107 38c24 0 45 10 64 23" stroke="#dc9182" stroke-width="1.8" opacity=".7"/></g>
-          <g class="ribbon-right"><path d="M179 53h181v28H179z" fill="url(#satin-band)"/><path d="M179 55h181M179 79h181" stroke="#d9ad6a" stroke-width="1.1" opacity=".9"/><path d="M184 66c20 11 50 30 58 59l13-9 11 10c-12-42-42-51-76-66z" fill="url(#satin-bow)" stroke="#ca9561" stroke-width="1.2"/><path d="M178 66c32-51 77-54 104-34 26 20-1 48-33 49-24 1-49-5-71-15Z" fill="url(#satin-bow)" stroke="#d4a164" stroke-width="1.5"/><path d="M183 63c35-26 62-30 79-20 15 9 3 26-15 29-18 4-38-1-64-9Z" fill="#491421" opacity=".9"/><path d="M253 38c-24 0-45 10-64 23" stroke="#dc9182" stroke-width="1.8" opacity=".7"/></g><rect class="ribbon-knot" x="166" y="53" width="28" height="26" rx="6" fill="url(#satin-knot)" stroke="#d1a05f" stroke-width="1.2"/>
-        </svg>
-        <button type="button" id="unseal" aria-label="解开丝带，展开圣诞贺卡"><span>✦ 点击解开丝带</span><small>打开属于你的祝福</small></button>
-      </div></div>
-    </section>
-    <section class="paper" id="letterEditor">
+    <div id="readViewport">
+      <section class="paper" id="letterEditor">
       <button type="button" class="close" title="关闭" aria-label="关闭"><svg class="icon"><use href="#i-close"/></svg></button>
       <div class="post-heading">
         <svg class="postmark" viewBox="-40 0 126 86" aria-hidden="true">
@@ -164,6 +138,21 @@
         <div id="manual" hidden><label for="address" id="manualLabel">长按或选中下方链接进行复制</label><input type="text" readonly id="address"></div>
       </section>
     </section>
+    </div>
+    <div id="foldFlight" hidden aria-hidden="true">
+      <div class="fold-stage" id="foldStage">
+        <div class="fold-surface fold-middle"><div class="fold-print"></div></div>
+        <div class="fold-flap fold-top"><div class="fold-surface fold-front"><div class="fold-print"></div></div><div class="fold-surface fold-back cover-back"><span class="cover-pretitle">Christmas Post</span><strong>圣 诞 来 信</strong><span class="cover-rule">✧ ─── ✧</span></div></div>
+        <div class="fold-flap fold-bottom"><div class="fold-surface fold-front"><div class="fold-print"></div></div><div class="fold-surface fold-back"></div></div>
+        <svg id="letterCord" class="letter-cord" viewBox="0 0 400 106" fill="none" aria-hidden="true">
+          <path class="cord-shadow" id="cordShadowL"/><path class="cord-shadow" id="cordShadowR"/>
+          <path class="cord-line" id="cordLeft"/><path class="cord-line" id="cordRight"/>
+          <path class="cord-knot" id="cordKnot" d="M195 51q5-6 10 0-5 7-10 0Z"/>
+        </svg>
+        <button type="button" id="unseal" aria-label="解开细绳，打开圣诞来信"><span>轻点解开细绳</span></button>
+      </div>
+    </div>
+    <button type="button" class="close fold-close" id="foldClose" aria-label="关闭圣诞来信" hidden><svg class="icon"><use href="#i-close"/></svg></button>
   </dialog>
   <div class="toast" role="status" hidden></div>
 </body>

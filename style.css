@@ -226,133 +226,61 @@ h2{margin:3px 0 0;color:#1b5144;font:600 29px/1.25 var(--serif);letter-spacing:.
 @media(max-width:375px) and (max-aspect-ratio:9/10){#gesture.tree-tip{left:4.5%;top:56%;font-size:11px}.tree-tip .arrow-tall{width:46px;left:69%}}
 @media(max-aspect-ratio:9/10) and (min-width:550px){#gesture.tree-tip{left:8%;top:57%;font-size:16px}.tree-tip .arrow-tall{width:74px;left:80%}}
 
-/* Christmas stationery: actual front/back paper faces pivot on two hinges. */
-.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-#post.reading{--panel-w:min(29.6vw,300px);--panel-h:clamp(350px,58vh,480px);--tri-gold:#b88c48;--tri-wine:#82323a;width:min(97vw,950px);max-height:94vh;max-height:94dvh;overflow-y:auto;overflow-x:hidden;border-radius:0;box-shadow:none;scrollbar-width:thin;background:transparent}
-#post.reading[open]{animation:card-arrive .39s cubic-bezier(.16,.76,.25,1)}
-@keyframes card-arrive{from{opacity:0;transform:translateY(18px) scale(.98)}to{opacity:1;transform:none}}
-#trifold{position:relative;color:#4d3930;isolation:isolate}
-.tri-heading{position:sticky;top:0;height:0;z-index:30;pointer-events:none}
-.card-close{pointer-events:auto;top:9px;right:calc(50% - var(--panel-w)/2 - 42px);width:36px;height:36px;color:#fff2d5;background:#102b49ef;border:1px solid #fff0cc88;box-shadow:0 4px 14px #0004;transition:right .55s,background .2s;z-index:30}
-.card-close:hover{background:#244663;color:#fff}
-#post[data-card-state="unfolding"] .card-close,#post[data-card-state="open"] .card-close{right:10px}
-.tri-layout{display:flex;justify-content:center;position:relative;padding:55px 0 30px;transition:padding .8s cubic-bezier(.23,.74,.22,1)}
-.tri-stage{position:relative;width:var(--panel-w);height:var(--panel-h);flex:none;perspective:1500px;transform-style:preserve-3d}
-.tri-paper{background-color:#f8eed7;background-image:repeating-linear-gradient(42deg,#8f744308 0 1px,transparent 1px 4px),radial-gradient(ellipse at 30% 13%,#fffbed,#f5e6c9 96%);border:1px solid #d2b47e;box-shadow:0 12px 36px #020c2955;min-width:0;min-height:0}
-.tri-center{position:relative;width:100%;height:100%;display:flex;flex-direction:column;padding:26px 20px 20px;border-radius:3px;box-shadow:inset 10px 0 20px #98784624,inset -10px 0 20px #98784624,0 12px 36px #020c294d}
-.tri-leaf{position:absolute;width:100%;height:100%;top:0;transform-style:preserve-3d;-webkit-transform-style:preserve-3d;transition:transform .67s cubic-bezier(.22,.75,.28,1);will-change:transform}
-.tri-left{right:100%;transform-origin:right center;transform:translateZ(1px) rotateY(180deg);z-index:2}
-.tri-right{left:100%;transform-origin:left center;transform:translateZ(3px) rotateY(-180deg);z-index:3}
-.tri-face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;padding:18px 20px;text-align:center}
-.tri-outside{transform:rotateY(180deg)}
-.tri-left .tri-inside{border-radius:7px 0 0 7px;box-shadow:inset -8px 0 18px #99723b28,0 12px 36px #020c294d}
-.tri-right .tri-inside{border-radius:0 7px 7px 0;box-shadow:inset 8px 0 18px #99723b28,0 12px 36px #020c294d}
-.inner-cover{border-radius:7px;color:#b88c48;font-size:42px}
-.cover-face{border-radius:7px;justify-content:flex-start;box-shadow:0 15px 34px #020c2977;overflow:hidden}
-.cover-border{position:absolute;inset:9px;border:1px solid #b78d4d;border-radius:3px;pointer-events:none}
-.cover-border:before,.cover-border:after{content:"";position:absolute;inset:4px;border:1px solid #d8bc88;pointer-events:none}
-.cover-border:after{inset:7px;border:1px dotted #c5a57055}
-.cover-edition{position:absolute;top:7%;font:600 clamp(8px,.75vw,10px)/1.2 Georgia,serif;letter-spacing:.16em;color:#987650}
-.cover-edition b{color:#9a3940;margin:0 3px}
-.cover-star{position:absolute;top:14%;width:22px;height:22px;opacity:.9}
-.cover-wordmark{position:absolute;top:21%;width:81%;height:auto;max-height:29%;object-fit:contain;filter:brightness(0) saturate(100%) invert(21%) sepia(25%) saturate(2464%) hue-rotate(314deg) brightness(.82) contrast(1.03)}
-.cover-bottom{position:absolute;bottom:18%;display:grid;gap:6px;text-align:center;color:#345748}
-.cover-bottom span{font:600 10px/1.2 Georgia,serif;letter-spacing:.2em;color:#a37443}
-.cover-bottom b{font:600 clamp(10px,.85vw,13px)/1.35 var(--serif);letter-spacing:.10em}
-.card-ribbon{position:absolute;z-index:5;left:-2.2%;width:104.4%;height:auto;top:57%;transform:translateZ(8px) translateY(-50%);overflow:visible;pointer-events:none;filter:drop-shadow(0 3px 3px #51231f50)}
-.ribbon-left,.ribbon-right,.ribbon-knot{transform-box:fill-box;transform-origin:center;transition:transform .47s cubic-bezier(.23,.85,.27,1),opacity .45s .13s}
-.ribbon-knot{transition:transform .3s ease,opacity .22s}
-#post[data-card-state="untying"] .ribbon-left,#post[data-card-state="unfolding"] .ribbon-left,#post[data-card-state="open"] .ribbon-left{transform:translate(-125%,-8%) rotate(-9deg);opacity:0}
-#post[data-card-state="untying"] .ribbon-right,#post[data-card-state="unfolding"] .ribbon-right,#post[data-card-state="open"] .ribbon-right{transform:translate(125%,-8%) rotate(9deg);opacity:0}
-#post:not([data-card-state="closed"]) .ribbon-knot{transform:scale(.2);opacity:0}
-#post[data-card-state="unfolding"] .tri-right,#post[data-card-state="open"] .tri-right{transform:rotateY(0deg)}
-#post[data-card-state="unfolding"] .tri-left,#post[data-card-state="open"] .tri-left{transform:rotateY(0deg);transition-delay:.34s}
-#unseal{position:absolute;inset:0;width:100%;height:100%;padding:0 12px 16px;z-index:8;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;color:var(--tri-wine);background:transparent;border-radius:8px;transform:translateZ(9px)}
-#unseal span{display:block;border:1px solid #bd905f;border-radius:99px;padding:7px 15px;background:#fffcf1;box-shadow:0 2px 8px #aa6f3340;font:600 13px/1.2 var(--serif);letter-spacing:.08em}
-#unseal small{font:11px/1.35 "PingFang SC","Microsoft YaHei",sans-serif;color:#8c704e}
+
+/* A single continuous letter, temporarily represented as three paper slices
+   during the fold. The real first-version stationery is the only readable DOM. */
+#readViewport{display:contents}
+#post.reading{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border-radius:0;overflow:hidden;box-shadow:none;background:transparent;color:var(--ink);animation:none}
+#post.reading::backdrop{background:rgba(1,13,40,.58);backdrop-filter:blur(6px);animation:fold-backdrop-in .41s ease both}
+@keyframes fold-backdrop-in{from{opacity:0}to{opacity:1}}
+#post.reading #readViewport{display:flex;flex-direction:column;align-items:center;width:100%;height:100%;padding:max(18px,env(safe-area-inset-top)) 0 max(18px,env(safe-area-inset-bottom));overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+#post.reading #letterEditor{flex:none;width:min(90vw,506px);margin-block:auto;min-height:0;border-radius:14px;box-shadow:0 25px 100px #030e2c80}
+#post.reading:not([data-card-state="open"]) #letterEditor{visibility:hidden;pointer-events:none}
+#post.reading:not([data-card-state="open"]) #readViewport{overflow:hidden}
+#foldFlight{position:absolute;inset:0;pointer-events:none;overflow:visible;z-index:2}
+.fold-stage{position:absolute;left:var(--sheet-x);top:var(--sheet-mid);width:var(--sheet-w);height:var(--slice-h);perspective:1500px;-webkit-perspective:1500px;transform-style:preserve-3d;-webkit-transform-style:preserve-3d;transform:translate3d(0,0,0);will-change:transform;isolation:auto;pointer-events:none}
+.fold-surface{position:absolute;inset:0;overflow:hidden;background:radial-gradient(ellipse at 35% 22%,#fffdf2,#fff4df 72%,#f8e6c8);border-radius:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;box-shadow:0 10px 32px #0003}
+.fold-middle{z-index:1;box-shadow:inset 0 2px 4px #75533012,inset 0 -2px 4px #75533015,0 12px 26px #0004}
+.fold-print{position:absolute;width:100%;top:0;left:0;pointer-events:none}
+.fold-print .paper{position:absolute;left:0;top:0;margin:0;box-shadow:none;visibility:visible!important;pointer-events:none;border-radius:14px;overflow:hidden}
+.fold-print .close{visibility:hidden!important}
+.fold-print .fold-signature{text-align:right;color:#80372a;font-weight:600}
+.fold-flap{position:absolute;width:100%;height:100%;left:0;transform-style:preserve-3d;-webkit-transform-style:preserve-3d;transition:transform .58s cubic-bezier(.22,.71,.28,1);will-change:transform}
+.fold-top{bottom:100%;transform-origin:center bottom;transform:translateZ(2px) rotateX(-180deg);z-index:3}
+.fold-bottom{top:100%;transform-origin:center top;transform:translateZ(1px) rotateX(180deg);z-index:2}
+.fold-flap .fold-front{box-shadow:0 9px 26px #0003}
+.fold-flap .fold-back{transform:rotateX(180deg);background-color:#fbefd5;background-image:repeating-linear-gradient(110deg,#8f744305 0 1px,transparent 1px 4px),radial-gradient(ellipse at 35% 22%,#fffaf0,#f5e6c9);border:1px solid #d9be8a;box-shadow:inset 0 0 0 5px #fff8e6,0 9px 25px #020c294f;border-radius:5px}
+.cover-back{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:16px 12px;color:#83343b;letter-spacing:.11em}
+.cover-back:after{content:"";position:absolute;inset:7px;border:1px solid #c9a66e5c;border-radius:2px;pointer-events:none}
+.cover-pretitle{font:italic clamp(12px,1.15vw,17px)/1.3 Georgia,serif;color:#8f5840;letter-spacing:.04em}
+.cover-back strong{font:600 clamp(16px,1.65vw,24px)/1.2 var(--serif);color:#345748;margin-top:4px}
+.cover-rule{font:10px/1 Georgia,serif;color:#b9975e;letter-spacing:.10em;margin-top:3px}
+.letter-cord{position:absolute;left:-3%;width:106%;height:auto;top:60%;transform:translateZ(8px) translateY(-50%);overflow:visible;z-index:6;pointer-events:none;filter:drop-shadow(0 1px 1px #6d28233d)}
+.letter-cord path{stroke-linecap:round;stroke-linejoin:round}
+.cord-shadow{stroke:#57222a;stroke-width:3;opacity:.8}
+.cord-line{stroke:#a85155;stroke-width:1.85}
+.cord-knot{stroke:#81343b;stroke-width:1.9;fill:none}
+#unseal{position:absolute;inset:0;width:100%;height:100%;z-index:7;transform:translateZ(10px);padding:0 8px 9px;display:flex;justify-content:center;align-items:flex-end;background:none;color:#87323a;border-radius:5px;pointer-events:auto}
+#unseal:active{transform:translateZ(10px)}
+#unseal span{border:1px solid #b88e57;border-radius:100px;padding:5px 12px;background:#fff9e8;box-shadow:0 1px 5px #8b4e3230;font:600 clamp(10px,1vw,13px)/1.2 var(--serif);letter-spacing:.08em}
 #unseal:focus-visible{outline:2px dashed #a8383c;outline-offset:5px}
-#unseal:active{transform:translateZ(9px)}
-#post:not([data-card-state="closed"]) #unseal{pointer-events:none;opacity:0}
-.letter-rule{display:flex;justify-content:center;align-items:center;gap:7px;white-space:nowrap;font:600 clamp(10px,.93vw,13px)/1.4 var(--serif);color:#947143;border-bottom:1px solid #c6a56e8c;padding-bottom:11px;flex:none}
-.letter-rule span:first-child,.letter-rule span:last-child{color:#b68545}
-#cardBody{min-height:0;flex:1;overflow-y:auto;overscroll-behavior-y:contain;white-space:pre-wrap;overflow-wrap:anywhere;color:#573d31;font:16px/1.85 var(--serif);letter-spacing:.025em;margin:14px 0 4px;padding-right:4px;text-align:left;scrollbar-width:thin;scrollbar-color:#c79b66 transparent}
-#cardBody:focus-visible{outline:1px solid #ba9156;outline-offset:2px}
-.card-more{font:11px/1.2 "PingFang SC","Microsoft YaHei",sans-serif;color:#8b6d4d;text-align:center}
-.letter-end{font:14px/1.2 Georgia,serif;color:#ac864d;text-align:center;flex:none;padding-top:7px}
-.card-holly{width:min(76%,170px);height:auto;flex:none}
-.tri-recipient{gap:9px;justify-content:center}
-.tri-kicker{font:600 clamp(8px,.77vw,10px)/1.3 Georgia,serif;letter-spacing:.14em;color:#a17b4c}
-.card-wordmark{width:min(95%,228px);height:auto;max-height:84px;object-fit:contain;filter:brightness(0) saturate(100%) invert(21%) sepia(25%) saturate(2464%) hue-rotate(314deg) brightness(.82) contrast(1.03)}
-.card-recipient-label,.card-sign-label{font:600 12px/1.3 var(--serif);color:#42614f;letter-spacing:.13em;margin:6px 0 0}
-#cardTo{margin:0;max-width:100%;font:600 clamp(20px,1.7vw,26px)/1.4 var(--serif);overflow-wrap:anywhere;color:#83343b}
-.little-rule{font:11px/1 Georgia,serif;color:#b88c48;letter-spacing:.12em}
-.tri-note{font:13px/1.55 var(--serif);letter-spacing:.08em;color:#786149}
-.tri-signature{gap:9px}
-.winter-vignette{width:min(82%,220px);height:clamp(75px,18vh,133px);border:1px solid #b88c48;position:relative;overflow:hidden;border-radius:48% 48% 4px 4px;box-shadow:inset 0 0 0 3px #fff8dc55;flex:none}
-.winter-vignette img{width:100%;height:100%;object-fit:cover;object-position:24% 87%;display:block}
-.winter-vignette i{position:absolute;top:10%;left:13%;font:18px Georgia,serif;color:#ffe5ac;text-shadow:0 0 8px #ffd683}
-#cardFrom{margin:4px 0;max-width:100%;font:600 clamp(17px,1.5vw,22px)/1.35 var(--serif);color:#82343b;overflow-wrap:anywhere}
-.card-actions{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:7px;margin-top:9px;max-width:100%}
-.card-actions .plain{border:1px solid #d4b37a;border-radius:99px;color:#6d5139;background:#fff8e6;min-height:33px;padding:0 10px;font:13px/1.3 var(--serif)}
-.card-actions .red{min-height:36px;padding:0 12px;font-size:13px;white-space:nowrap}
-@media (orientation:landscape) and (max-height:620px){
-  #post.reading{--panel-w:min(29vw,290px);--panel-h:clamp(235px,69vh,380px)}
-  .tri-layout{padding-top:34px;padding-bottom:19px}.card-close{width:31px;height:31px;top:2px}
-  .tri-face{padding:12px}.tri-center{padding:14px 13px 11px}.letter-rule{padding-bottom:7px}
-  #cardBody{font-size:14px;line-height:1.62;margin-top:9px}.card-holly{max-height:40px}.tri-recipient,.tri-signature{gap:5px}
-  .card-wordmark{max-height:54px}.tri-note{font-size:11px}.winter-vignette{height:64px}
-  .cover-edition{top:6%}.cover-star{width:15px;height:15px;top:14%}.cover-wordmark{top:20%;max-height:29%}.cover-bottom{bottom:21%;gap:3px}.cover-bottom b{font-size:10px}
-  #unseal{padding-bottom:9px;gap:3px}#unseal span{font-size:11px;padding:5px 12px}#unseal small{font-size:9px}
-}
-@media (max-aspect-ratio:9/10){
-  #post.reading{--panel-w:min(85vw,400px);--panel-h:clamp(243px,36dvh,323px);width:96vw;max-height:94dvh}
-  .card-close{right:8px;top:8px}
-  .tri-stage{perspective:1200px}
-  .tri-layout{padding-top:51px;padding-bottom:22px}
-  #post[data-card-state="unfolding"] .tri-layout,#post[data-card-state="open"] .tri-layout{padding-top:calc(var(--panel-h) + 51px);padding-bottom:calc(var(--panel-h) + 22px)}
-  .tri-left{left:0;right:auto;top:auto;bottom:100%;transform-origin:center bottom;transform:translateZ(1px) rotateX(-180deg)}
-  .tri-right{left:0;right:auto;top:100%;bottom:auto;transform-origin:center top;transform:translateZ(3px) rotateX(180deg)}
-  .tri-outside{transform:rotateX(180deg)}
-  #post[data-card-state="unfolding"] .tri-right,#post[data-card-state="open"] .tri-right{transform:rotateX(0deg)}
-  #post[data-card-state="unfolding"] .tri-left,#post[data-card-state="open"] .tri-left{transform:rotateX(0deg)}
-  .tri-left .tri-inside{border-radius:7px 7px 0 0;box-shadow:inset 0 -8px 18px #99723b28,0 12px 36px #020c294d}
-  .tri-right .tri-inside{border-radius:0 0 7px 7px;box-shadow:inset 0 8px 18px #99723b28,0 12px 36px #020c294d}
-  .tri-face{padding:12px 20px}.tri-center{padding:22px 19px 15px}
-  #cardBody{font-size:16px;line-height:1.67;letter-spacing:.015em;margin-top:10px}.tri-recipient,.tri-signature{gap:6px}
-  .card-holly{width:120px;max-height:46px}.card-wordmark{height:64px;width:68%}
-  #cardTo{font-size:23px}.tri-note{font-size:11px}
-  .winter-vignette{height:88px;width:150px}#cardFrom{font-size:20px}
-  .cover-star{width:18px;height:18px;top:13%}.cover-wordmark{max-height:30%;width:72%;top:20%}
-  .cover-bottom{bottom:18.5%;gap:4px}
-  #unseal{padding-bottom:11px;gap:3px}#unseal span{padding:6px 13px;font-size:12px}
-  .cover-edition{font-size:9px}.card-ribbon{top:56%}
-}
-@media(max-width:375px) and (max-aspect-ratio:9/10){
-  #post.reading{--panel-w:84vw;--panel-h:243px}
-  .tri-face{padding-inline:12px}.tri-center{padding:17px 14px 13px}
-  .letter-rule{padding-bottom:8px}#cardBody{font-size:15px;line-height:1.62}
-  .cover-bottom{bottom:20%;gap:3px}.cover-bottom b{font-size:10px}
-  .card-wordmark{height:51px;max-height:51px}.tri-recipient{gap:5px}
-  .winter-vignette{height:76px}.tri-signature{gap:5px}
-  .card-actions{margin-top:6px;gap:5px}.card-actions .red{font-size:12px;min-height:33px}
-}
-@media(prefers-reduced-motion:reduce){
-  #post.reading[open]{animation:none!important}
-  .tri-layout,.tri-leaf,.card-ribbon *,.card-close{transition:none!important}
-}
+.fold-close{position:absolute;top:var(--fold-close-y);left:var(--fold-close-x);right:auto;width:36px;height:36px;background:#102b49e9;color:#fff5d8;border:1px solid #f6e2b885;box-shadow:0 3px 13px #0005;z-index:20}
+.fold-close:hover{color:#fff;background:#29445c}
+#post[data-card-state="flying"] .fold-stage{animation:fold-fly .64s cubic-bezier(.15,.75,.22,1) both}
+@keyframes fold-fly{0%{opacity:.22;transform:translate3d(var(--flight-x),var(--flight-y),0) rotate(-8deg) scale(.12)}65%{opacity:1;transform:translate3d(0,-9px,0) rotate(1.8deg) scale(1.025)}100%{opacity:1;transform:translate3d(0,0,0) rotate(0) scale(1)}}
+#post[data-card-state="flying"] #unseal{pointer-events:none;opacity:0}
+#post[data-card-state="opening-top"] .fold-top,#post[data-card-state="opening-bottom"] .fold-top,#post[data-card-state="open-pose"] .fold-top,#post[data-card-state="closing-bottom"] .fold-top{transform:rotateX(0deg)}
+#post[data-card-state="opening-bottom"] .fold-bottom,#post[data-card-state="open-pose"] .fold-bottom{transform:rotateX(0deg)}
+#post[data-card-state="taking-off"] .fold-stage{animation:fold-leave .48s cubic-bezier(.48,.05,.62,.86) both}
+@keyframes fold-leave{0%{opacity:1;transform:translate3d(0,0,0) rotate(0) scale(1)}100%{opacity:0;transform:translate3d(var(--flight-x),var(--flight-y),0) rotate(-7deg) scale(.12)}}
+#post[data-card-state="opening-top"] .fold-middle,#post[data-card-state="opening-bottom"] .fold-middle,#post[data-card-state="open-pose"] .fold-middle,#post[data-card-state="closing-bottom"] .fold-middle{box-shadow:none}
+#post.fold-reset .fold-stage,#post.fold-reset .fold-flap{transition:none!important;animation:none!important}
+@media (max-height:550px){.cover-back{padding-top:6px}.cover-pretitle{font-size:11px}.cover-back strong{font-size:15px;margin-top:2px}.cover-rule{display:none}.letter-cord{top:52%}#unseal{padding-bottom:5px}#unseal span{padding:4px 9px;font-size:10px}}
+@media (max-aspect-ratio:9/10){.cover-back{padding-top:12px}.cover-pretitle{font-size:14px}.cover-back strong{font-size:20px}.letter-cord{top:58%}#unseal span{font-size:12px}}
+@media (max-width:375px){.cover-back{padding-top:8px}.cover-pretitle{font-size:12px}.cover-back strong{font-size:17px}.cover-rule{display:none}#unseal{padding-bottom:6px}#unseal span{font-size:11px;padding:4px 10px}}
+@media(prefers-reduced-motion:reduce){#post.reading::backdrop,.fold-stage,.fold-flap{animation:none!important;transition:none!important}}
 
-/* A freshly opened card is always folded, even if the previous run was interrupted. */
-#post.card-reset .tri-stage,#post.card-reset .tri-leaf,#post.card-reset .tri-layout,#post.card-reset .card-ribbon *,#post.card-reset .card-close{transition:none!important}
-.tri-stage{-webkit-transform-style:preserve-3d}
-@media(max-aspect-ratio:9/10){
-  .tri-leaf{height:var(--panel-h)}
-  #post[data-card-state="open"] .tri-stage{height:var(--reading-h,var(--panel-h));transition:height .26s ease-out}
-  #post[data-card-state="open"] #cardBody{overscroll-behavior-y:auto}
-  .cover-wordmark{top:17%;max-height:26%;width:70%}
-  .cover-star{top:11%;width:16px;height:16px}
-  .card-ribbon{top:58.5%}
-  .cover-bottom{bottom:16.5%}
-}
-@media(prefers-reduced-motion:reduce){#post[data-card-state="open"] .tri-stage{transition:none!important}}
+/* Keep the original close button above the postal heading on short screens. */
+#letterEditor .close{z-index:4}
 
-@media(max-aspect-ratio:9/10),(orientation:landscape) and (max-height:620px){.cover-bottom b{display:none}.cover-bottom{bottom:21%}}
+@media(orientation:landscape) and (max-height:550px){.letter-cord{top:56%;transform:translateZ(8px) translateY(-50%) scaleY(.65)}}

@@ -39,7 +39,7 @@ function unpack(value) {
 }
 
 function deliver() {
-  if (paper.open) paper.close();
+  if (paper.open) closeImmediate();
   currentLetter = defaultLetter;
   if (location.hash.startsWith('#letter=')) {
     try { currentLetter = unpack(location.hash.slice(8)); }
@@ -52,87 +52,155 @@ function deliver() {
 deliver();
 window.addEventListener('hashchange', deliver);
 
-const trifold=$('#trifold'),editor=$('#letterEditor'),unseal=$('#unseal');
-const cardPanels=[$('#recipientFace'),$('#cardMessage'),$('#signatureFace')];
-let cardRun=0,cardTimers=[];
-function cancelCardTimers(){for(const timer of cardTimers)clearTimeout(timer);cardTimers=[];cardRun++;}
-function resetCard(){
-  cancelCardTimers();paper.classList.add('card-reset');paper.dataset.cardState='closed';
-  $('.tri-stage').style.removeProperty('--reading-h');
-  unseal.hidden=false;unseal.disabled=false;
-  for(const pane of cardPanels){pane.inert=true;pane.setAttribute('aria-hidden','true');}
-  $('#cardBody').scrollTop=0;$('.card-more').hidden=true;
+const editor=$('#letterEditor'),viewport=$('#readViewport'),foldFlight=$('#foldFlight'),stage=$('#foldStage'),unseal=$('#unseal'),foldClose=$('#foldClose');
+const cord=$('#letterCord'),cordLeft=$('#cordLeft'),cordRight=$('#cordRight'),shadowLeft=$('#cordShadowL'),shadowRight=$('#cordShadowR'),cordKnot=$('#cordKnot');
+let foldRun=0,foldTimers=[],cordFrame=0;
+const easing=n=>{n=Math.max(0,Math.min(1,n));return n*n*(3-2*n);};
+// Two continuous fine cords: the free ends draw out the bow loops, making
+// the strands progressively straighter before they slip off the folded paper.
+function drawCord(progress){
+  const k=easing(progress/.64),slide=easing((progress-.62)/.38);
+  for(const [sign,path,shadow] of [[-1,cordLeft,shadowLeft],[1,cordRight,shadowRight]]){
+    const knot=200+sign*(8*k+220*slide),rw=42*(1-k),rh=26*(1-k);
+    const outer=200+sign*(204+220*slide),end=knot+sign*(30+68*k+33*slide);
+    const f=(n)=>n.toFixed(2);
+    const x=n=>f(knot+sign*n);
+    const d='M'+f(outer)+' 52 Q'+x(80*(1-k))+' '+f(52+3*(1-k))+' '+f(knot)+' 52 C'+x(rw*.42)+' '+f(52-rh)+' '+x(rw)+' '+f(52-rh*1.15)+' '+x(rw)+' '+f(52-rh*.36)+' C'+x(rw)+' '+f(52+rh*.48)+' '+x(rw*.52)+' '+f(52+rh*.41)+' '+f(knot)+' 52 C'+x(10+28*k)+' '+f(52+10*(1-k))+' '+x(18+50*k)+' '+f(52+26*(1-k))+' '+f(end)+' '+f(52+32*(1-k));
+    path.setAttribute('d',d);shadow.setAttribute('d',d);
+  }
+  cordKnot.style.opacity=String(1-easing(progress/.55));
+  cord.style.opacity=String(1-easing((progress-.83)/.17));
 }
-function portraitCard(){return matchMedia('(max-aspect-ratio:9/10)').matches;}
-function expandReadingPanel(){
-  if(!portraitCard())return;
-  const body=$('#cardBody'),stage=$('.tri-stage'),extra=body.scrollHeight-body.clientHeight;
-  if(extra>3)stage.style.setProperty('--reading-h',Math.ceil(stage.offsetHeight+extra+8)+'px');
+function cancelFold(){
+  foldRun++;for(const timer of foldTimers)clearTimeout(timer);foldTimers=[];cancelAnimationFrame(cordFrame);cordFrame=0;
 }
-function showCardOverflow(){
-  const body=$('#cardBody');$('.card-more').hidden=portraitCard()||body.scrollHeight<=body.clientHeight+3;
+function queueFold(delay,fn){
+  const token=foldRun;foldTimers.push(setTimeout(()=>{if(token===foldRun&&paper.open&&paper.classList.contains('reading'))fn();},delay));
 }
-function revealCard(){
+function animateCord(){
+  const token=foldRun,start=performance.now();
+  const run=t=>{if(token!==foldRun)return;const p=Math.min(1,(t-start)/540);drawCord(p);if(p<1)cordFrame=requestAnimationFrame(run);else cordFrame=0;};
+  cordFrame=requestAnimationFrame(run);
+}
+function clearSlices(){for(const slot of foldFlight.querySelectorAll('.fold-print'))slot.replaceChildren();}
+function resetFold(){
+  cancelFold();paper.classList.add('fold-reset');paper.dataset.cardState='closed';
+  foldFlight.hidden=true;foldClose.hidden=true;foldFlight.setAttribute('aria-hidden','true');clearSlices();
+  editor.inert=false;editor.removeAttribute('aria-hidden');unseal.hidden=false;unseal.disabled=false;drawCord(0);
+}
+// The hidden animation pieces are cropped copies of the same continuous
+// letter, including the original stationery and postmark. They are inert,
+// their IDs are unique, and the real original sheet alone is exposed on open.
+function makeSlice(slot,n,width,offset){
+  const copy=editor.cloneNode(true),map=new Map();
+  copy.querySelector('#letterFrom')?.classList.add('fold-signature');
+  for(const node of [copy,...copy.querySelectorAll('[id]')]){if(node.id){const old=node.id,id='fold-copy-'+n+'-'+old;map.set(old,id);node.id=id;}}
+  for(const node of copy.querySelectorAll('[href]')){const old=node.getAttribute('href');if(old?.startsWith('#')&&map.has(old.slice(1)))node.setAttribute('href','#'+map.get(old.slice(1)));}
+  copy.classList.add('fold-paper-copy');copy.inert=true;copy.setAttribute('aria-hidden','true');copy.style.width=width+'px';copy.style.top=-offset+'px';copy.hidden=false;
+  slot.replaceChildren(copy);
+}
+function prepareFold(){
+  const r=editor.getBoundingClientRect(),v=viewport.getBoundingClientRect(),clipTop=Math.max(r.top,v.top+18),clipBottom=Math.min(r.bottom,v.bottom-18);
+  const h=Math.max(90,clipBottom-clipTop),third=h/3,offset=Math.max(0,clipTop-r.top);
+  const source=$('#open').getBoundingClientRect(),dialogRect=paper.getBoundingClientRect();
+  const x=r.left-dialogRect.left,mid=clipTop-dialogRect.top+third;
+  stage.style.setProperty('--sheet-x',x+'px');stage.style.setProperty('--sheet-mid',mid+'px');stage.style.setProperty('--sheet-w',r.width+'px');stage.style.setProperty('--slice-h',third+'px');
+  stage.style.setProperty('--flight-x',(source.left+source.width/2-r.left-r.width/2)+'px');
+  stage.style.setProperty('--flight-y',(source.top+source.height/2-clipTop-h/2)+'px');
+  paper.style.setProperty('--fold-close-x',Math.max(3,Math.min(innerWidth-39,r.right+6))+'px');
+  paper.style.setProperty('--fold-close-y',Math.max(3,Math.min(innerHeight-39,clipTop+third-36))+'px');
+  makeSlice($('.fold-top .fold-print'),0,r.width,offset);
+  makeSlice($('.fold-middle .fold-print'),1,r.width,offset+third);
+  makeSlice($('.fold-bottom .fold-print'),2,r.width,offset+third*2);
+}
+function showFold(){
+  foldFlight.hidden=false;foldClose.hidden=false;foldFlight.setAttribute('aria-hidden','false');
+  editor.inert=true;editor.setAttribute('aria-hidden','true');
+}
+function settleFold(){
+  paper.dataset.cardState='closed';unseal.disabled=false;unseal.hidden=false;unseal.focus({preventScroll:true});
+}
+function revealLetter(){
   if(!paper.open||!paper.classList.contains('reading'))return;
-  // Once the flaps open, a portrait card grows its center to fit the entire
-  // letter. The user scrolls the whole card, rather than a tiny nested area.
-  expandReadingPanel();paper.dataset.cardState='open';unseal.hidden=true;
-  for(const pane of cardPanels){pane.inert=false;pane.removeAttribute('aria-hidden');}
-  showCardOverflow();$('#cardTitle').focus({preventScroll:true});
-}
-function queueCard(delay,fn){
-  const token=cardRun;cardTimers.push(setTimeout(()=>{if(token===cardRun&&paper.open&&paper.classList.contains('reading'))fn();},delay));
+  cancelFold();paper.dataset.cardState='open';foldFlight.hidden=true;foldClose.hidden=true;foldFlight.setAttribute('aria-hidden','true');clearSlices();
+  editor.inert=false;editor.removeAttribute('aria-hidden');unseal.hidden=true;
+  $('#paperTitle').setAttribute('tabindex','-1');$('#paperTitle').focus({preventScroll:true});
 }
 function unsealCard(){
   if(!paper.open||!paper.classList.contains('reading')||paper.dataset.cardState!=='closed')return;
-  unseal.disabled=true;
-  if(reduced.matches){revealCard();return;}
-  paper.dataset.cardState='untying';
-  queueCard(510,()=>{paper.dataset.cardState='unfolding';});
-  queueCard(1590,revealCard);
+  unseal.hidden=true;unseal.disabled=true;
+  if(reduced.matches){revealLetter();return;}
+  paper.dataset.cardState='untying';animateCord();
+  queueFold(560,()=>{paper.dataset.cardState='opening-top';});
+  queueFold(1110,()=>{paper.dataset.cardState='opening-bottom';});
+  queueFold(1730,revealLetter);
 }
-function closePost(){resetCard();paper.close();}
+function closeImmediate(){resetFold();if(paper.open)paper.close();}
+function closePost(){
+  if(!paper.open)return;
+  const state=paper.dataset.cardState;
+  if(!paper.classList.contains('reading')||reduced.matches){closeImmediate();return;}
+  if(['closing-bottom','closing-top','taking-off'].includes(state))return;
+  cancelFold();unseal.hidden=true;foldClose.hidden=true;
+  if(state==='open'){
+    // Capture exactly the part of the full sheet the user is looking at.
+    prepareFold();paper.classList.add('fold-reset');paper.dataset.cardState='open-pose';showFold();foldClose.hidden=true;drawCord(1);
+    void stage.offsetWidth;paper.classList.remove('fold-reset');
+    queueFold(30,()=>{paper.dataset.cardState='closing-bottom';});
+    queueFold(610,()=>{paper.dataset.cardState='closing-top';});
+    queueFold(1220,()=>{paper.dataset.cardState='taking-off';});
+    queueFold(1730,closeImmediate);
+  }else{
+    // Aborting an in-flight opening must not leave a delayed callback alive.
+    // Settle into a fully folded pose, then fly out using the original anchor.
+    paper.classList.add('fold-reset');paper.dataset.cardState='closed';showFold();foldClose.hidden=true;drawCord(state==='flying'||state==='closed'?0:1);
+    void stage.offsetWidth;paper.classList.remove('fold-reset');paper.dataset.cardState='taking-off';
+    queueFold(510,closeImmediate);
+  }
+}
 unseal.addEventListener('click',unsealCard);
-reduced.addEventListener('change',()=>{if(reduced.matches&&paper.open&&paper.classList.contains('reading')&&['untying','unfolding'].includes(paper.dataset.cardState)){cancelCardTimers();revealCard();}});
-window.addEventListener('resize',()=>{if(paper.open&&paper.dataset.cardState==='open'){expandReadingPanel();showCardOverflow();}});
-function show(mode) {
-  resetCard();
-  $('#surprise').hidden = true;
-  $('.toast').hidden = true;
-  const reading=mode==='read',composing=mode==='compose',preview=mode==='preview';
-  const letter=preview?draft:currentLetter;
-  paper.classList.toggle('reading',reading);
-  paper.setAttribute('aria-labelledby',reading?'cardTitle':'paperTitle');
-  trifold.hidden=!reading;editor.hidden=reading;
+foldClose.addEventListener('click',closePost);
+reduced.addEventListener('change',()=>{
+  if(!paper.open||!paper.classList.contains('reading')||!reduced.matches)return;
+  const s=paper.dataset.cardState;
+  if(['closing-bottom','closing-top','taking-off'].includes(s))closeImmediate();
+  else if(['untying','opening-top','opening-bottom'].includes(s))revealLetter();
+  else if(s==='flying'){cancelFold();settleFold();}
+});
+window.addEventListener('resize',()=>{
+  if(!paper.open||!paper.classList.contains('reading'))return;
+  const s=paper.dataset.cardState;
+  if(s==='open')return;
+  if(['closing-bottom','closing-top','taking-off'].includes(s)){closeImmediate();return;}
+  if(['untying','opening-top','opening-bottom'].includes(s)){revealLetter();return;}
+  if(s==='flying')cancelFold();prepareFold();settleFold();
+});
+function show(mode){
+  resetFold();$('#surprise').hidden=true;$('.toast').hidden=true;
+  const reading=mode==='read',composing=mode==='compose',preview=mode==='preview',letter=preview?draft:currentLetter;
+  paper.classList.toggle('reading',reading);paper.setAttribute('aria-labelledby','paperTitle');
   $('#paperTitle').textContent=composing?'写封圣诞信':preview?'来信预览':'圣诞来信';
-  $('#read').hidden=composing;
-  $('#read .actions').hidden=preview;
-  $('#share').hidden=!preview;$('#compose').hidden=!composing;$('#manual').hidden=true;
-  if(!composing){
-    $('#letterTo').textContent=letter.to+'：';$('#letterBody').textContent=letter.body;$('#letterFrom').textContent='—— '+letter.from;
-    if(reading){$('#cardTo').textContent=letter.to;$('#cardBody').textContent=letter.body;$('#cardFrom').textContent='—— '+letter.from;}
-  }
-  if(preview){
-    $('#copy span').textContent='复制分享链接';
-    $('#instructions').textContent=local?'当前是本地预览。填入上线后的网页地址，即可生成分享链接。':'把链接发给朋友，打开后就能拆开这封信。';
-    $('#hostField').hidden=!local;
-  }
+  $('#read').hidden=composing;$('#read .actions').hidden=preview;$('#share').hidden=!preview;$('#compose').hidden=!composing;$('#manual').hidden=true;
+  if(!composing){$('#letterTo').textContent=letter.to+'：';$('#letterBody').textContent=letter.body;$('#letterFrom').textContent='—— '+letter.from;}
+  if(preview){$('#copy span').textContent='复制分享链接';$('#instructions').textContent=local?'当前是本地预览。填入上线后的网页地址，即可生成分享链接。':'把链接发给朋友，打开后就能拆开这封信。';$('#hostField').hidden=!local;}
   if(!paper.open)paper.showModal();
-  // Flush the reset pose before enabling transitions, even on a rapid reopen.
-  void trifold.offsetWidth;paper.classList.remove('card-reset');
-  stopFrames();paper.scrollTop=0;
-  (reading?unseal:$('#letterEditor .close')).focus({preventScroll:true});
+  stopFrames();paper.scrollTop=0;viewport.scrollTop=0;
+  if(reading){
+    prepareFold();showFold();void stage.offsetWidth;paper.classList.remove('fold-reset');
+    if(reduced.matches)settleFold();
+    else{unseal.disabled=true;paper.dataset.cardState='flying';queueFold(670,settleFold);}
+  }else{
+    paper.dataset.cardState='editor';paper.classList.remove('fold-reset');$('#letterEditor .close').focus({preventScroll:true});
+  }
 }
 $('#open').addEventListener('click',()=>show('read'));
-for(const id of ['write','reply','edit','cardReply'])$('#'+id).addEventListener('click',()=>show('compose'));
-for(const button of document.querySelectorAll('#post .close'))button.addEventListener('click',closePost);
-for(const id of ['back','cardBack'])$('#'+id).addEventListener('click',()=>{closePost();lightTree();});
-paper.addEventListener('click',e=>{if(e.target===paper)closePost();});
-paper.addEventListener('cancel',resetCard);
+for(const id of ['write','reply','edit'])$('#'+id).addEventListener('click',()=>show('compose'));
+$('#letterEditor .close').addEventListener('click',closePost);
+$('#back').addEventListener('click',()=>{closePost();lightTree();});
+paper.addEventListener('click',e=>{if(e.target===paper||e.target===viewport)closePost();});
+paper.addEventListener('cancel',e=>{e.preventDefault();closePost();});
 paper.addEventListener('close',()=>{
-  // A previously closed dialog may already have been synchronously reopened.
-  if(paper.open)return;
-  resetCard();schedule();$('#address').value='';$('#manual').hidden=true;
+  if(paper.open)return;resetFold();schedule();$('#address').value='';$('#manual').hidden=true;
 });
 message.addEventListener('input', () => {
   message.setCustomValidity('');
